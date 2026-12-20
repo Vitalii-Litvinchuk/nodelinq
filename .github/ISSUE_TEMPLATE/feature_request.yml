@@ -1,0 +1,28 @@
+name: Feature Request
+description: Propose an operator, optimization, or ergonomic improvement
+labels: ["enhancement"]
+body:
+  - type: dropdown
+    id: package
+    attributes:
+      label: Target Package
+      options:
+        - "@nodelinq/core"
+        - "@nodelinq/async"
+        - "@nodelinq/parallel"
+        - "@nodelinq/eslint-plugin"
+        - "New package (e.g. @nodelinq/queryable)"
+    validations:
+      required: true
+  - type: textarea
+    id: problem
+    attributes:
+      label: Use Case & Motivation
+    validations:
+      required: true
+  - type: textarea
+    id: api
+    attributes:
+      label: Proposed API & Shape Semantics
+    validations:
+      required: true

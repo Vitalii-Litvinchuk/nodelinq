@@ -1,0 +1,23 @@
+# Специфікація `packages/async/src/index.ts`
+
+- **Role**: `CompositionRoot`
+
+## Символи
+### `async$`
+Функція підняття джерела в `AsyncSeq<T, S>`.
+### `async`
+Зіставлення імені `async$` для парсера символів.
+### `AsyncBridgeState`
+Внутрішній стан зареєстрованого async-моста на `globalThis`.
+### `asAsyncEnumerable`
+Канонічний синонім `async$()`.
+### `AsyncLinq`
+Статичний фасад (`from`).
+### `installAsyncBridge`
+Встановлює `asEnumerable` і `$` (або `linq`) на `%AsyncIteratorPrototype%` і `Readable.prototype`.
+### `uninstallAsyncBridge`
+Видаляє async-міст для тестів.
+### `registerAsyncExtension`
+Додає `.asAsync(batchSize?)` на `LinqSequence.prototype` для прямого чейнінгу з `@nodelinq/core`.
+### `unregisterAsyncExtension`
+Видаляє `.asAsync()` з `LinqSequence.prototype`.

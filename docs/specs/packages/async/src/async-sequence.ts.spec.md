@@ -1,0 +1,31 @@
+# Специфікація `packages/async/src/async-sequence.ts`
+
+- **Role**: `CompositionRoot`
+
+## Символи
+### `createAsyncSequence`
+Створює `AsyncSeq<T, S>` поверх `AsyncIterable`, `Readable`, або будь-якої sync колекції.
+### `isAsyncSequence`
+Перевіряє бренд `AsyncLinqSequence`.
+### `BatchedAsyncSequence`
+Реалізація `AsyncSeq<T, S>` із мікробатчами та `Symbol.asyncDispose`.
+### `AsyncShapeMeta`
+Дискримінований опис форми (`async-iterator`, `readable`, `material`).
+### `IEqualityComparer`
+Імпортований тип з `@nodelinq/core`.
+### `Lower`
+Імпортований тип з `@nodelinq/core`.
+### `NumericPolicy`
+Імпортований тип з `@nodelinq/core`.
+### `ShapeDescriptor`
+Імпортований тип з `@nodelinq/core`.
+### `ShapeOfToken`
+Імпортований тип з `@nodelinq/core`.
+### `ShapeToken`
+Імпортований тип з `@nodelinq/core`.
+### `shapeToToken`
+Відображає `ShapeDescriptor` у відповідний конструктор-токен.
+### `isAsyncIterable`
+Перевіряє наявність `[Symbol.asyncIterator]`.
+### `isIterable`
+Перевіряє наявність `[Symbol.iterator]`.

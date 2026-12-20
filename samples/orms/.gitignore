@@ -1,0 +1,8 @@
+# Generated SQLite databases and benchmark reports
+data/
+dist/
+node_modules/
+reports/
+*.sqlite
+*.sqlite-wal
+*.sqlite-shm

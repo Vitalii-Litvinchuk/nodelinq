@@ -1,0 +1,28 @@
+{
+  "generatedAtIso": "2026-12-19T17:06:47.908Z",
+  "conformanceStatus": "Compliant",
+  "moduleCount": 26,
+  "edgeCount": 73,
+  "violationCount": 0,
+  "fileHashes": {
+    "src/bridge/bridge-installer.ts": "fec3e5c1a1bd63c7",
+    "src/bridge/bridge-linq.d.ts": "70062fe769ba338f",
+    "src/bridge/bridge-linq.ts": "f24a22a8f36d5d45",
+    "src/bridge/bridge.d.ts": "d41c841e3f39e4fe",
+    "src/bridge/bridge.ts": "e939bf3f64fe400e",
+    "src/config/linq.config.ts": "616e9276f7ef223c",
+    "src/contracts/linq.types.ts": "641f9b487a6011df",
+    "src/core/errors.ts": "f894b369ce9b708a",
+    "src/core/hash-lookup.ts": "f8800e7f47077e39",
+    "src/core/index.ts": "46cce7bf02cf3dbf",
+    "src/core/ordered-sort.ts": "f8f2ad7051e22e7f",
+    "src/core/pipeline-runner.ts": "9b3cda9e37742acb",
+    "src/core/sequence-sinks.ts": "c77f0488f2a095e9",
+    "src/core/sequence.ts": "f28a8cc15b798630",
+    "src/core/source-dispatcher.ts": "56adc24042e3b329",
+    "src/core/stage-optimizer.ts": "67e6ee8a26658077",
+    "tests/bench.ts": "14b0ead0fa35ad7d",
+    "tests/bridge-and-numeric.test.ts": "31a8d46f61b9f090",
+    "tests/core-and-shapes.test.ts": "398a1d617ae00255"
+  }
+}

@@ -1,0 +1,93 @@
+[
+  {
+    "kind": "CompositionCycle",
+    "sourceId": "src/contracts/linq.types.ts",
+    "targetId": "src/bridge/bridge-linq.d.ts",
+    "justification": "False positive from global ambient augmentation in bridge-linq.d.ts; linq.types.ts has zero imports.",
+    "approvedAt": "2026-12-19T18:55:00+02:00"
+  },
+  {
+    "kind": "TransitiveLayerLeakage",
+    "sourceId": "src/core/index.ts",
+    "targetId": "src/config/linq.config.ts",
+    "justification": "Public package entry-point re-export of NumericPolicy, ShapeKind, and TextUnit constants.",
+    "approvedAt": "2026-12-19T18:55:00+02:00"
+  },
+  {
+    "kind": "TransitiveLayerLeakage",
+    "sourceId": "src/core/index.ts",
+    "targetId": "src/contracts/linq.types.ts",
+    "justification": "Public package entry-point type re-export for @nodelinq/core consumers.",
+    "approvedAt": "2026-12-19T18:55:00+02:00"
+  },
+  {
+    "kind": "UnusedContract",
+    "sourceId": "src/bridge/bridge.d.ts",
+    "targetId": "src/bridge/bridge.d.ts",
+    "justification": "Ambient TypeScript declaration referenced via package.json exports (./bridge).",
+    "approvedAt": "2026-12-19T18:55:00+02:00"
+  },
+  {
+    "kind": "LoneLogicBlock",
+    "sourceId": "tests/bench.ts",
+    "targetId": "tests/bench.ts",
+    "justification": "Standalone CLI benchmark script invoked via npm run bench.",
+    "approvedAt": "2026-12-19T18:55:00+02:00"
+  },
+  {
+    "kind": "UnanchoredModule",
+    "sourceId": "tests/bench.ts",
+    "targetId": "docs/specs",
+    "justification": "Benchmark script under tests/, outside src/ library module specs.",
+    "approvedAt": "2026-12-19T18:55:00+02:00"
+  },
+  {
+    "kind": "RoleBoundaryViolation",
+    "sourceId": "src/core/pipeline-runner.ts",
+    "targetId": "src/config/linq.config.ts",
+    "justification": "Pure Atom imports immutable constants and English messages from leaf Config.",
+    "approvedAt": "2026-12-19T18:55:00+02:00"
+  },
+  {
+    "kind": "RoleBoundaryViolation",
+    "sourceId": "src/core/sequence-sinks.ts",
+    "targetId": "src/config/linq.config.ts",
+    "justification": "Pure Atom imports immutable numeric bounds and English messages from leaf Config.",
+    "approvedAt": "2026-12-19T18:55:00+02:00"
+  },
+  {
+    "kind": "RoleBoundaryViolation",
+    "sourceId": "src/core/sequence-sinks.ts",
+    "targetId": "src/core/errors.ts",
+    "justification": "Pure Atom throws typed domain error classes defined in errors.ts.",
+    "approvedAt": "2026-12-19T18:55:00+02:00"
+  },
+  {
+    "kind": "RoleBoundaryViolation",
+    "sourceId": "src/core/source-dispatcher.ts",
+    "targetId": "src/config/linq.config.ts",
+    "justification": "Pure Atom imports immutable DEFAULT_SHAPES, ShapeKind, TextUnit, and MESSAGES from leaf Config.",
+    "approvedAt": "2026-12-19T18:55:00+02:00"
+  },
+  {
+    "kind": "RoleBoundaryViolation",
+    "sourceId": "src/core/source-dispatcher.ts",
+    "targetId": "src/core/errors.ts",
+    "justification": "Pure Atom throws typed SequenceConsumedError defined in errors.ts.",
+    "approvedAt": "2026-12-19T18:55:00+02:00"
+  },
+  {
+    "kind": "RoleBoundaryViolation",
+    "sourceId": "src/core/stage-optimizer.ts",
+    "targetId": "src/config/linq.config.ts",
+    "justification": "Pure Atom imports immutable StageKind constants from leaf Config.",
+    "approvedAt": "2026-12-19T18:55:00+02:00"
+  },
+  {
+    "kind": "RoleBoundaryViolation",
+    "sourceId": "tests/bench.ts",
+    "targetId": "src/core/index.ts",
+    "justification": "Standalone benchmark CLI script imports the public @nodelinq/core entry point.",
+    "approvedAt": "2026-12-19T18:55:00+02:00"
+  }
+]

@@ -1,0 +1,35 @@
+name: Bug Report
+description: Report a reproducible runtime or TypeScript defect in a @nodelinq package
+labels: ["bug"]
+body:
+  - type: dropdown
+    id: package
+    attributes:
+      label: Package
+      options:
+        - "@nodelinq/core"
+        - "@nodelinq/async"
+        - "@nodelinq/parallel"
+        - "@nodelinq/eslint-plugin"
+    validations:
+      required: true
+  - type: input
+    id: environment
+    attributes:
+      label: Node.js & TypeScript versions
+      placeholder: "Node v24.19.0, TypeScript 6.0.3, Windows 11 / Ubuntu 24.04"
+    validations:
+      required: true
+  - type: textarea
+    id: repro
+    attributes:
+      label: Minimal Reproduction
+      render: ts
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: Expected vs Actual Behavior
+    validations:
+      required: true

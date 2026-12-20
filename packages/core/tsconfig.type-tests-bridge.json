@@ -1,0 +1,5 @@
+{
+  "extends": "../../tsconfig.base.json",
+  "include": ["src/**/*.ts", "type-tests/bridge.test-d.ts"],
+  "exclude": ["src/bridge/bridge-linq-globals.d.ts", "src/bridge/bridge-linq.ts"]
+}

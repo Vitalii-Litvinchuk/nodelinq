@@ -1,0 +1,62 @@
+{
+  "name": "@nodelinq/core",
+  "version": "0.1.0",
+  "description": "Shape-preserving, lazy, zero-dependency LINQ for Node.js 24+ with opt-in .$ and asEnumerable() bridge.",
+  "license": "MIT",
+  "type": "module",
+  "engines": {
+    "node": ">=24.0.0"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/Vitalii-Litvinchuk/nodelinq.git",
+    "directory": "packages/core"
+  },
+  "homepage": "https://github.com/Vitalii-Litvinchuk/nodelinq/tree/main/packages/core#readme",
+  "bugs": {
+    "url": "https://github.com/Vitalii-Litvinchuk/nodelinq/issues"
+  },
+  "files": [
+    "dist",
+    "skills"
+  ],
+  "types": "./dist/core/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/core/index.d.ts",
+      "default": "./dist/core/index.js"
+    },
+    "./bridge": {
+      "types": "./dist/bridge/bridge-globals.d.ts",
+      "default": "./dist/bridge/bridge.js"
+    },
+    "./bridge-linq": {
+      "types": "./dist/bridge/bridge-linq-globals.d.ts",
+      "default": "./dist/bridge/bridge-linq.js"
+    },
+    "./package.json": "./package.json"
+  },
+  "sideEffects": [
+    "./dist/bridge/bridge.js",
+    "./dist/bridge/bridge-linq.js"
+  ],
+  "publishConfig": {
+    "access": "public",
+    "provenance": true
+  },
+  "scripts": {
+    "test": "node --test tests/core-and-shapes.test.ts tests/bridge-and-numeric.test.ts",
+    "bench": "node tests/bench.ts"
+  },
+  "keywords": [
+    "linq",
+    "enumerable",
+    "shape-preserving",
+    "nodejs",
+    "typescript",
+    "esm",
+    "lazy",
+    "typed-array",
+    "zero-dependency"
+  ]
+}

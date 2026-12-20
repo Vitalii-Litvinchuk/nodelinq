@@ -1,0 +1,21 @@
+# Internal Dark Factory & analyzer caches (must never be tracked in Git)
+docs/factory/
+.context_cache/
+
+# Dependencies & build outputs
+node_modules/
+dist/
+packages/*/dist/
+packages/*/LICENSE
+*.tsbuildinfo
+
+# Tarballs, logs & coverage
+*.tgz
+npm-debug.log*
+coverage/
+
+# Local environment & OS files
+.env
+.env.*
+.DS_Store
+Thumbs.db

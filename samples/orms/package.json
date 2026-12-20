@@ -1,0 +1,41 @@
+{
+  "name": "nodelinq-sample-orms",
+  "private": true,
+  "version": "0.1.0",
+  "description": "Isolated test and two-pass benchmark harness comparing @nodelinq/core and @nodelinq/async with Kysely, Drizzle ORM, raw drivers, Array.prototype, for-loops, and ES2025 Iterator Helpers on SQLite and PostgreSQL.",
+  "type": "module",
+  "license": "MIT",
+  "engines": {
+    "node": ">=24.0.0"
+  },
+  "dependencies": {
+    "@faker-js/faker": "10.1.0",
+    "@nodelinq/async": "file:../../packages/async",
+    "@nodelinq/core": "file:../../packages/core",
+    "@snaplet/copycat": "^6.0.0",
+    "drizzle-orm": "^0.45.4",
+    "kysely": "^0.29.6",
+    "pg": "^8.16.0",
+    "pg-cursor": "^2.15.0",
+    "postgres": "^3.4.7",
+    "tinybench": "^6.0.0"
+  },
+  "devDependencies": {
+    "@types/node": "^26.0.0",
+    "@types/pg": "^8.15.0",
+    "typescript": "^6.0.0"
+  },
+  "scripts": {
+    "build": "tsc -p tsconfig.json",
+    "seed": "npm run build && node dist/seed-cli.js",
+    "parity": "npm run build && node dist/parity.js",
+    "bench": "npm run build && node dist/bench-runner.js",
+    "bench:alloc": "npm run build && node --expose-gc dist/alloc-runner.js",
+    "bench:multi": "npm run build && node dist/multi-run.js",
+    "pg:parity": "npm run build && node dist/pg-runner.js --parity-only",
+    "pg:bench": "npm run build && node dist/pg-runner.js",
+    "pg:alloc": "npm run build && node --expose-gc dist/pg-runner.js --alloc",
+    "pg:concurrent": "npm run build && node dist/concurrent-bench.js",
+    "check": "npm run build && node dist/parity.js"
+  }
+}

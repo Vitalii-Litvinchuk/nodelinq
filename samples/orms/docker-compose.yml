@@ -1,0 +1,27 @@
+services:
+  postgres:
+    image: postgres:17-alpine
+    container_name: nodelinq-bench-pg
+    environment:
+      POSTGRES_USER: bench
+      POSTGRES_PASSWORD: bench_password
+      POSTGRES_DB: nodelinq_bench
+    ports:
+      - "54329:5432"
+    tmpfs:
+      - /var/lib/postgresql/data:rw,size=2g
+    command:
+      - postgres
+      - -c
+      - shared_buffers=512MB
+      - -c
+      - work_mem=64MB
+      - -c
+      - autovacuum=off
+      - -c
+      - synchronous_commit=off
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U bench -d nodelinq_bench"]
+      interval: 2s
+      timeout: 3s
+      retries: 15

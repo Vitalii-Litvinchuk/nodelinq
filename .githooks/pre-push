@@ -1,0 +1,10 @@
+#!/bin/sh
+ROOT_DIR="$(git rev-parse --show-toplevel)"
+
+if [ -f "$ROOT_DIR/TODO.md" ]; then
+  echo "ERROR: git push blocked because TODO.md still exists at $ROOT_DIR/TODO.md." >&2
+  echo "Complete the pre-push checklist in TODO.md and delete it before pushing." >&2
+  exit 1
+fi
+
+exit 0

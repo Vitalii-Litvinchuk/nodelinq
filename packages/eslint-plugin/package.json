@@ -1,0 +1,54 @@
+{
+  "name": "@nodelinq/eslint-plugin",
+  "version": "0.1.0",
+  "description": "ESLint v9+ and Oxlint JS plugin warning on lossy integer conversions in @nodelinq pipelines.",
+  "license": "MIT",
+  "type": "module",
+  "sideEffects": false,
+  "engines": {
+    "node": ">=24.0.0"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/Vitalii-Litvinchuk/nodelinq.git",
+    "directory": "packages/eslint-plugin"
+  },
+  "homepage": "https://github.com/Vitalii-Litvinchuk/nodelinq/tree/main/packages/eslint-plugin#readme",
+  "bugs": {
+    "url": "https://github.com/Vitalii-Litvinchuk/nodelinq/issues"
+  },
+  "files": [
+    "dist"
+  ],
+  "types": "./dist/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    },
+    "./package.json": "./package.json"
+  },
+  "peerDependencies": {
+    "eslint": ">=9.0.0"
+  },
+  "peerDependenciesMeta": {
+    "eslint": {
+      "optional": true
+    }
+  },
+  "publishConfig": {
+    "access": "public",
+    "provenance": true
+  },
+  "scripts": {
+    "test": "node --test tests/lossy-integer-conversion.test.ts"
+  },
+  "keywords": [
+    "eslint-plugin",
+    "oxlint",
+    "nodelinq",
+    "linq",
+    "typed-array",
+    "lossy-conversion"
+  ]
+}

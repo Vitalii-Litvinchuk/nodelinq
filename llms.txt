@@ -1,0 +1,15 @@
+# NodeLINQ (@nodelinq/*)
+
+> Shape-preserving, lazy LINQ ecosystem for Node.js 24+ with native TypeScript `erasableSyntaxOnly` support, batched async streams, multi-core `worker_threads` + `SharedArrayBuffer` PLINQ, and ESLint/Oxlint lossy-integer rules.
+
+## Packages
+
+- [@nodelinq/core](./packages/core/README.md): Zero-dependency synchronous shape-preserving `Seq<T, S>`, `$()`, `asEnumerable()`, `Linq`, opt-in `./bridge` (`.$`) and `./bridge-linq` (`.linq`), and `.numeric()` integer policies.
+- [@nodelinq/async](./packages/async/README.md): Micro-batched `AsyncSeq<T, S>` with synchronous `isThenable` fast-path, bounded concurrency, `AbortSignal`, `Symbol.asyncDispose`, Node.js `Readable` shape preservation, `./register` (`.asAsync()`), and `./bridge`.
+- [@nodelinq/parallel](./packages/parallel/README.md): Multi-core PLINQ on `worker_threads` with zero-copy `SharedArrayBuffer` 2-pass compaction, explicit `env`, lazy `unref()` pool, and `./register` (`.asParallel()`).
+- [@nodelinq/eslint-plugin](./packages/eslint-plugin/README.md): ESLint v9+ (Flat Config) and Oxlint JS plugin providing `@nodelinq/lossy-integer-conversion`.
+
+## Bundled Agent Skill
+
+- [nodelinq-usage SKILL.md](./packages/core/skills/nodelinq-usage/SKILL.md): Procedural guide and gotchas shipped inside `@nodelinq/core` (`npx skills sync`).
+- [Shapes & Numeric Policies Reference](./packages/core/skills/nodelinq-usage/references/shapes-and-policies.md): Exact lowering types, domain constraints, and integer policies.

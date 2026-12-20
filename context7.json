@@ -1,0 +1,34 @@
+{
+  "projectTitle": "NodeLINQ (@nodelinq/*)",
+  "description": "Shape-preserving, lazy, zero-dependency LINQ ecosystem for Node.js 24+ covering sync collections, batched async streams, multi-core worker_threads, and ESLint/Oxlint lossy-integer checks.",
+  "folders": [
+    "packages/core",
+    "packages/async",
+    "packages/parallel",
+    "packages/eslint-plugin"
+  ],
+  "excludeFolders": [
+    "docs",
+    "node_modules",
+    "dist",
+    "tests",
+    "type-tests",
+    "scripts",
+    ".github"
+  ],
+  "excludeFiles": [
+    "CHANGELOG.md",
+    "LICENSE",
+    "package-lock.json",
+    "AGENTS.md",
+    "CLAUDE.md"
+  ],
+  "rules": [
+    "Prefer $(src) from @nodelinq/core in libraries; import @nodelinq/core/bridge only in app entry points.",
+    "Use the closing .$ getter to lower back into the original collection shape instead of calling .toArray().",
+    "Call .as(Array) before projecting constrained shapes (String, Map, TypedArray, Buffer) outside their element domain.",
+    "State rounding/overflow intent on integer TypedArrays and Buffer via .numeric('round' | 'clamp' | 'truncate' | 'throw').",
+    "Pass external values via explicit env in @nodelinq/parallel; worker_threads callbacks cannot capture lexical closures."
+  ],
+  "previousVersions": []
+}

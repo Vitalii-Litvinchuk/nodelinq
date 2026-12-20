@@ -1,0 +1,67 @@
+name: Release (OIDC Staged Publish)
+
+on:
+  push:
+    tags: ["v*.*.*"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  verify:
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Block if pre-push TODO.md still exists
+        run: |
+          if [ -f "TODO.md" ]; then
+            echo "ERROR: TODO.md still exists. Complete and remove it before releasing." >&2
+            exit 1
+          fi
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version: 24
+      - run: npm ci --ignore-scripts
+      - run: npm run build
+      - run: npm run typecheck
+      - run: npm test
+      - name: Verify npm tarballs exclude non-runtime files
+        run: |
+          node -e '
+            const { execFileSync } = require("node:child_process");
+            const raw = execFileSync("npm", ["pack", "--dry-run", "--workspaces", "--json"], { encoding: "utf8" });
+            const packs = JSON.parse(raw);
+            const forbidden = ["docs/", "tests/", "type-tests/", "src/", "samples/", "scripts/"];
+            for (const pkg of packs) {
+              for (const f of pkg.files) {
+                if (forbidden.some((p) => f.path.startsWith(p)) || f.path.endsWith(".tsbuildinfo")) {
+                  throw new Error(`Forbidden path ${f.path} leaked into ${pkg.name} tarball`);
+                }
+              }
+            }
+          '
+
+  publish:
+    needs: verify
+    if: github.event_name == 'workflow_dispatch' || startsWith(github.ref, 'refs/tags/v')
+    runs-on: ubuntu-24.04
+    environment: npm-publish
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        with:
+          persist-credentials: false
+      # Do NOT set registry-url here so actions/setup-node does not write an empty NODE_AUTH_TOKEN placeholder that blocks OIDC.
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version: 24
+      - run: npm install -g npm@latest
+      - run: npm ci --ignore-scripts
+      - run: npm run build
+      # Tokenless OIDC Staged Publishing: stages packages on npmjs.com for 2FA batch approval + Sigstore provenance.
+      - run: npm stage publish --workspaces --access public

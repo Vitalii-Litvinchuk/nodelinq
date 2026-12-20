@@ -1,0 +1,42 @@
+{
+  "name": "nodelinq-workspace",
+  "private": true,
+  "version": "0.1.0",
+  "description": "Shape-preserving, lazy, zero-dependency LINQ ecosystem for Node.js 24+ (sync, async, multi-core worker_threads, and ESLint/Oxlint rules).",
+  "type": "module",
+  "license": "MIT",
+  "engines": {
+    "node": ">=24.0.0"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/Vitalii-Litvinchuk/nodelinq.git"
+  },
+  "homepage": "https://github.com/Vitalii-Litvinchuk/nodelinq#readme",
+  "bugs": {
+    "url": "https://github.com/Vitalii-Litvinchuk/nodelinq/issues"
+  },
+  "workspaces": [
+    "packages/*"
+  ],
+  "scripts": {
+    "build": "node scripts/build-packages.mjs",
+    "pretest": "npm run build",
+    "test": "npm test --workspaces --if-present",
+    "test:core": "npm test --workspace=@nodelinq/core",
+    "test:eslint": "npm test --workspace=@nodelinq/eslint-plugin",
+    "test:async": "npm test --workspace=@nodelinq/async",
+    "test:parallel": "npm test --workspace=@nodelinq/parallel",
+    "pretypecheck": "npm run build",
+    "typecheck": "tsc -p packages/core/tsconfig.json --noEmit && tsc -p packages/core/tsconfig.type-tests-core.json --noEmit && tsc -p packages/core/tsconfig.type-tests-bridge.json --noEmit && tsc -p packages/core/tsconfig.type-tests-bridge-linq.json --noEmit && tsc -p packages/eslint-plugin/tsconfig.json --noEmit && tsc -p packages/async/tsconfig.json --noEmit && tsc -p packages/parallel/tsconfig.json --noEmit",
+    "typecheck:budget": "tsc -p packages/core/tsconfig.type-tests-bridge.json --noEmit --extendedDiagnostics",
+    "pack:check": "npm run build && npm pack --dry-run --workspaces --cache .context_cache/npm-cache",
+    "bench": "npm run bench --workspace=@nodelinq/core"
+  },
+  "devDependencies": {
+    "@types/node": "^26.6.12",
+    "@typescript-eslint/parser": "^8.76.0",
+    "eslint": "^10.17.0",
+    "typescript": "^6.0.3"
+  }
+}

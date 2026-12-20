@@ -133,8 +133,7 @@ export function createSqliteWorkloads(db: DatabaseSync): {
         const dtos = allRows
           .filter((r) => r.is_archived === 0 && r.status === 'paid')
           .map((r) => ({ id: r.id, code: r.order_code, country: r.country_code, netCents: r.total_cents - r.discount_cents, risk: r.risk_score }))
-          .filter((d) => d.netCents > MIN_TOTAL && d.risk < MAX_RISK)
-          .map((d) => ({ ...d }));
+          .filter((d) => d.netCents > MIN_TOTAL && d.risk < MAX_RISK);
         return summarizeDtos(dtos);
       },
     },

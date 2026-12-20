@@ -12,7 +12,9 @@
 ### `asAsyncEnumerable`
 Канонічний синонім `async$()`.
 ### `AsyncLinq`
-Статичний фасад (`from`).
+Статичний фасад (`from`, `fromBatches`).
+### `asyncFromBatches`
+Публічна фабрика для курсорів і драйверів, які вже віддають батчі-масиви (`postgres.js .cursor()`, `pg-cursor` read-loops).
 ### `installAsyncBridge`
 Встановлює `asEnumerable` і `$` (або `linq`) на `%AsyncIteratorPrototype%` і `Readable.prototype`.
 ### `uninstallAsyncBridge`

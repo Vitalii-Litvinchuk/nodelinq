@@ -83,7 +83,7 @@ function main() {
     const smokeScript = `
 import assert from 'node:assert/strict';
 import { $, Linq } from '@nodelinq/core';
-import { async$ } from '@nodelinq/async';
+import { async$, asyncFromBatches } from '@nodelinq/async';
 import { parallel$ } from '@nodelinq/parallel';
 import plugin from '@nodelinq/eslint-plugin';
 
@@ -117,8 +117,10 @@ assert.doesNotMatch(warns[0], /captureCallSite/);
 
 // 5. Async & Parallel & ESLint plugin basic checks
 assert.deepEqual(await async$([1, 2, 3]).where((x) => x > 1).toArray(), [2, 3]);
+assert.deepEqual(await asyncFromBatches([[1, 2], [3, 4]]).where((x) => x % 2 === 0).toArray(), [2, 4]);
 assert.deepEqual(await parallel$([1, 2, 3, 4]).where((x) => x % 2 === 0).toArray(), [2, 4]);
 assert.ok(plugin.rules['lossy-integer-conversion']);
+assert.ok(plugin.rules['lossy-float-conversion']);
 
 // 6. Opt-in bridge & register entry points load cleanly
 await import('@nodelinq/core/bridge');
@@ -132,7 +134,7 @@ console.log('[PASS] All unpacked entry points and P0/P1 regression checks passed
 
     const consumerTs = `
 import { $, Linq } from '@nodelinq/core';
-import { async$ } from '@nodelinq/async';
+import { async$, asyncFromBatches } from '@nodelinq/async';
 import { parallel$ } from '@nodelinq/parallel';
 
 const a: number[] = $([1, 2, 3]).where((x) => x > 1).$;

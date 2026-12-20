@@ -1,6 +1,6 @@
 {
   "name": "@nodelinq/eslint-plugin",
-  "version": "0.1.1",
+  "version": "0.1.2",
   "description": "ESLint v9+ and Oxlint JS plugin warning on lossy integer conversions in @nodelinq pipelines.",
   "license": "MIT",
   "type": "module",

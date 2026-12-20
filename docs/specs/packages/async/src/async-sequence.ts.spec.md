@@ -5,6 +5,8 @@
 ## Символи
 ### `createAsyncSequence`
 Створює `AsyncSeq<T, S>` поверх `AsyncIterable`, `Readable`, або будь-якої sync колекції.
+### `createBatchedAsyncSequence`
+Створює `AsyncSeq<T, AsyncIteratorShape>` напряму з потоку батчів `AsyncIterable<readonly T[]> | Iterable<readonly T[]>` без розкладання в по-елементний `async function*` (економія ~20% алокацій на `postgres.js .cursor()`).
 ### `isAsyncSequence`
 Перевіряє бренд `AsyncLinqSequence`.
 ### `BatchedAsyncSequence`

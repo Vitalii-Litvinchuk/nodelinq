@@ -36,12 +36,15 @@ See [references/shapes-and-policies.md](references/shapes-and-policies.md) for t
 
 ## 3. Critical Gotchas to Prevent Bugs
 
-1. **Lossy integer `TypedArray` / `Buffer` projections**:
-   - `Int8/16/32Array`, `Uint8/16/32Array`, `Uint8ClampedArray`, and `Buffer` truncate fractions and wrap overflows by default, emitting `NODELINQ_LOSSY_INTEGER` in dev mode and triggering `@nodelinq/lossy-integer-conversion` in ESLint/Oxlint.
-   - Always state intent explicitly with `.numeric('round' | 'floor' | 'ceil' | 'clamp' | 'truncate' | 'throw')` or explicit `Math.round/trunc(...)`.
-2. **Single-use `Iterator` / `AsyncIterator`**:
+1. **Lossy integer & float `TypedArray` / `Buffer` projections (non-mutating diagnostics)**:
+   - Integer shapes (`Int8/16/32Array`, `Uint8/16/32Array`, `Uint8ClampedArray`, `Buffer`) truncate fractions and wrap overflows by default, emitting `NODELINQ_LOSSY_INTEGER` in dev mode and triggering `@nodelinq/lossy-integer-conversion`. State intent explicitly with `.numeric('round' | 'floor' | 'ceil' | 'clamp' | 'truncate' | 'throw')`.
+   - Narrow float shapes (`Float16Array`, `Float32Array`) **never** transform data silently; pass `{ strictFloat: 'warn' }` to emit `NODELINQ_LOSSY_FLOAT` on overflow/underflow-to-zero, or `{ strictFloat: 'ignore' }` to acknowledge (checked by `@nodelinq/lossy-float-conversion`).
+2. **Safe-integer bounds & `NaN` Policy A (`Math.min` / `Math.max`)**:
+   - `Linq.range(start, count)`, `Linq.repeat(value, count)`, and `.chunk(size)` throw `RangeError` on non-safe-integer or overflowing inputs.
+   - `min()` / `max()` return `NaN` if **any** element is `NaN` (order-independent); `minBy()` / `maxBy()` without a custom comparer return the first item with a `NaN` key. `orderBy()` sorts `null < undefined < values < NaN` stably.
+3. **Single-use `Iterator` / `AsyncIterator`**:
    - Lowering an `Iterator` via `.$` returns a **lazy** iterator (no eager buffering). Iterating a single-use iterator sequence twice throws `SequenceConsumedError`; materialize with `.to(Array)` when multiple passes are required.
-3. **No lexical closures in `@nodelinq/parallel`**:
+4. **No lexical closures in `@nodelinq/parallel`**:
    - `worker_threads` execute in isolated V8 heaps. Never reference outer variables or pass native/bound functions (`Boolean`, `fn.bind(...)`) to `parallel$`. Pass external parameters explicitly through `env`:
      ```ts
      const out = await parallel$(float64Data, {
@@ -52,5 +55,6 @@ See [references/shapes-and-policies.md](references/shapes-and-policies.md) for t
        .select((x, env) => x * env.scale).$;
      ```
    - Only use `@nodelinq/parallel` for CPU-intensive work on collections above `minElementsThreshold` (default `10_000`).
-4. **Bounded concurrency & stream cleanup in `@nodelinq/async`**:
+5. **Direct batch ingestion, bounded concurrency & stream cleanup in `@nodelinq/async`**:
+   - For cursor APIs that already yield batch arrays (such as `postgres.js .cursor(1000)`), use **`asyncFromBatches(cursor, { cleanup })`** instead of flattening rows through an `async function*` generator.
    - Pass `{ concurrency: 8 }` to `.select()` / `.where()` for I/O fan-out instead of `Promise.all`, and use `withSignal(signal)` or `await using seq = async$(readable)` so underlying `Readable` streams are destroyed cleanly on early exit.

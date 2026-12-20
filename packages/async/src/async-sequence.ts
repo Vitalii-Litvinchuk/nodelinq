@@ -180,6 +180,83 @@ export function createAsyncSequence<T, S = AsyncIteratorShape>(
   throw new TypeError(ASYNC_MESSAGES.unsupportedSource);
 }
 
+/**
+ * Lift a batch-yielding source (such as `postgres.js .cursor(batchSize)`) directly
+ * into a BatchedAsyncSequence without flattening rows through a per-item async generator.
+ */
+export function createBatchedAsyncSequence<T>(
+  source: AsyncIterable<readonly T[]> | Iterable<readonly T[]>,
+  options?: {
+    readonly batchSize?: number;
+    readonly signal?: AbortSignal;
+    readonly cleanup?: () => void | Promise<void>;
+  },
+): AsyncSeq<T, AsyncIteratorShape> {
+  if (source === null || source === undefined) {
+    throw new TypeError(ASYNC_MESSAGES.nullOrUndefinedSource);
+  }
+  const batchSize = options?.batchSize ?? ASYNC_CONFIG.defaultBatchSize;
+  if (batchSize <= 0 || !Number.isInteger(batchSize)) {
+    throw new RangeError(ASYNC_MESSAGES.invalidBatchSize);
+  }
+  const signal = options?.signal;
+  const userCleanup = options?.cleanup;
+  const isAsync = isAsyncIterable(source);
+  if (!isAsync && !isIterable(source)) {
+    throw new TypeError(ASYNC_MESSAGES.unsupportedSource);
+  }
+  const isSingleUse = typeof (source as { next?: unknown }).next === 'function';
+  let consumed = false;
+
+  const batchFactory = async function* (): AsyncGenerator<readonly T[]> {
+    if (isSingleUse) {
+      if (consumed) {
+        throw new SequenceConsumedError(ASYNC_MESSAGES.sequenceConsumed);
+      }
+      consumed = true;
+    }
+    try {
+      if (isAsync) {
+        for await (const batch of source as AsyncIterable<readonly T[]>) {
+          signal?.throwIfAborted();
+          if (batch.length > 0) {
+            yield batch;
+          }
+        }
+      } else {
+        for (const batch of source as Iterable<readonly T[]>) {
+          signal?.throwIfAborted();
+          if (batch.length > 0) {
+            yield batch;
+          }
+        }
+      }
+    } finally {
+      if (userCleanup !== undefined) {
+        await userCleanup();
+      }
+    }
+  };
+
+  return new BatchedAsyncSequence<T, AsyncIteratorShape>(
+    batchFactory,
+    { kind: 'async-iterator' },
+    NumericPolicy.Native,
+    signal,
+    ASYNC_CONFIG.defaultConcurrency,
+    batchSize,
+    async () => {
+      if (userCleanup !== undefined) {
+        await userCleanup();
+      }
+      const closable = source as unknown as { return?: () => unknown };
+      if (typeof closable.return === 'function') {
+        await closable.return();
+      }
+    },
+  );
+}
+
 /** Concrete batched async LINQ sequence. */
 export class BatchedAsyncSequence<T, S = AsyncIteratorShape> implements AsyncSeq<T, S> {
   readonly [ASYNC_SEQ_BRAND] = true;

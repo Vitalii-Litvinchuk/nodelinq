@@ -78,4 +78,7 @@ export const RULE_MESSAGES = Object.freeze({
   lossyConversion:
     'Potential lossy conversion into {{target}}: fractional values are truncated and out-of-range numbers wrap modulo target range. Add .numeric(...) or round explicitly.',
   suggestPolicy: 'Append .numeric(\'{{policy}}\') to make conversion semantics explicit.',
+  lossyFloat:
+    'Narrowing JS numbers to {{target}} may overflow to Infinity or underflow to 0 without changing data automatically. Pass { strictFloat: \'warn\' } to observe or { strictFloat: \'ignore\' } to acknowledge.',
+  suggestFloatOption: 'Pass { strictFloat: \'{{mode}}\' } to make float diagnostics explicit.',
 });

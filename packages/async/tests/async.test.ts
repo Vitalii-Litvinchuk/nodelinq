@@ -4,6 +4,7 @@ import { afterEach, describe, it } from 'node:test';
 import { $ } from '@nodelinq/core';
 import {
   async$,
+  asyncFromBatches,
   installAsyncBridge,
   registerAsyncExtension,
   uninstallAsyncBridge,
@@ -138,5 +139,33 @@ describe('@nodelinq/async', () => {
       .select(async (x) => x * 1.5).$;
     assert.ok(f64 instanceof Float64Array);
     assert.deepEqual([...f64], [3, 4.5]);
+  });
+
+  it('streams pre-batched cursor sources via asyncFromBatches() without flattening and cleans up on early take()', async () => {
+    let cleaned = false;
+    async function* cursorBatches() {
+      yield [1, 2, 3];
+      yield [4, 5, 6];
+      yield [7, 8, 9];
+    }
+    const seq = asyncFromBatches(cursorBatches(), {
+      cleanup: () => {
+        cleaned = true;
+      },
+    });
+    const out = await seq.where((x) => x % 2 === 0).take(2).toArray();
+    assert.deepEqual(out, [2, 4]);
+    assert.equal(cleaned, true);
+
+    // Sync batch iterable + AbortSignal
+    const syncBatches = [[10, 20], [], [30, 40]];
+    assert.equal(await asyncFromBatches(syncBatches).reduce(0, (a, b) => a + b), 100);
+
+    const ac = new AbortController();
+    ac.abort(new Error('stopped'));
+    await assert.rejects(() => asyncFromBatches(syncBatches, { signal: ac.signal }).toArray(), /stopped/);
+
+    // Invalid sources
+    assert.throws(() => asyncFromBatches(null as unknown as Iterable<readonly number[]>), TypeError);
   });
 });

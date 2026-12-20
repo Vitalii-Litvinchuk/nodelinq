@@ -11,7 +11,7 @@ import {
   defineSequenceMethod,
   deleteSequenceMethod,
 } from '@nodelinq/core';
-import { createAsyncSequence } from './async-sequence.ts';
+import { createAsyncSequence, createBatchedAsyncSequence } from './async-sequence.ts';
 import { ASYNC_CONFIG, ASYNC_MESSAGES } from './config.ts';
 import type {
   AsyncBridgeReport,
@@ -34,9 +34,25 @@ export function async$<T>(source: unknown, batchSize?: number): AsyncSeq<T, Asyn
 /** Canonical alias for `async$()`. */
 export const asAsyncEnumerable = async$;
 
+/**
+ * Lift a batch-yielding source (e.g. `postgres.js .cursor(1000)`) directly into
+ * a batched AsyncSeq without flattening each batch into per-row async generator steps.
+ */
+export function asyncFromBatches<T>(
+  source: AsyncIterable<readonly T[]> | Iterable<readonly T[]>,
+  options?: {
+    readonly batchSize?: number;
+    readonly signal?: AbortSignal;
+    readonly cleanup?: () => void | Promise<void>;
+  },
+): AsyncSeq<T, AsyncIteratorShape> {
+  return createBatchedAsyncSequence<T>(source, options);
+}
+
 /** Static factory facade for async LINQ sequences. */
 export const AsyncLinq = Object.freeze({
   from: async$,
+  fromBatches: asyncFromBatches,
 });
 
 interface AsyncBridgeState {

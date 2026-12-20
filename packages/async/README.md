@@ -22,5 +22,6 @@ const list = await async$(readable).take(100).to(Array);
 ```
 
 - Internal micro-batch protocol (`batchSize = 64` by default) amortizes `Promise` overhead.
+- **`asyncFromBatches(source, { signal, cleanup })`** ingests cursor sources that already yield batch arrays (such as `postgres.js .cursor(1000)`) directly without flattening rows into per-item `async function*` generators.
 - Synchronous callbacks stay on the flat loop fast-path with zero wasted `await`s.
 - Early termination (`.take()`, `.first()`, errors) and `await using` destroy underlying `Readable` streams cleanly.

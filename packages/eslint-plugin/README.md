@@ -5,7 +5,7 @@
 [![install size](https://packagephobia.com/badge?p=@nodelinq/eslint-plugin)](https://packagephobia.com/result?p=@nodelinq/eslint-plugin)
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue?style=flat-square)](https://github.com/Vitalii-Litvinchuk/nodelinq/blob/main/LICENSE)
 
-ESLint v9+ (Flat Config) and Oxlint JS plugin providing the `lossy-integer-conversion` rule for [`@nodelinq/core`](https://www.npmjs.com/package/@nodelinq/core) pipelines.
+ESLint v9+ (Flat Config) and Oxlint JS plugin providing `lossy-integer-conversion` and `lossy-float-conversion` rules for [`@nodelinq/core`](https://www.npmjs.com/package/@nodelinq/core) pipelines.
 
 ## Usage (ESLint Flat Config)
 
@@ -28,10 +28,14 @@ Warns when a `select`, `selectMany`, or `zip` projection targeting an integer `T
 
 ### Options
 
+## Rule: `@nodelinq/lossy-float-conversion`
+
+Warns when `.to(Float16Array | Float32Array)` omits an explicit `{ strictFloat: 'warn' | 'ignore' }` option. Never mutates data or applies silent autofix — provides explicit ESLint Suggestions only.
+
 ```jsonc
 {
   "strictOverflow": false,      // warn on +, -, * integer arithmetic even without fractional literals
-  "strictFloat": false,         // also check Float32Array and Float16Array
+  "strictFloat": false,         // also check Float32Array and Float16Array in lossy-integer-conversion
   "untypedHeuristics": "on"     // 'on' | 'off'
 }
 ```

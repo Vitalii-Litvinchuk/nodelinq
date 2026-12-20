@@ -1,8 +1,7 @@
 # NodeLINQ (`@nodelinq/*`)
 
 [![CI](https://img.shields.io/github/actions/workflow/status/Vitalii-Litvinchuk/nodelinq/ci.yml?branch=main&style=flat-square&label=CI)](https://github.com/Vitalii-Litvinchuk/nodelinq/actions/workflows/ci.yml)
-[![npm version](https://img.shields.io/npm/v/@nodelinq/core?style=flat-square&label=%40nodelinq%2Fcore)](https://www.npmjs.com/package/@nodelinq/core)
-[![install size](https://packagephobia.com/badge?p=@nodelinq/core)](https://packagephobia.com/result?p=@nodelinq/core)
+[![npm status](https://img.shields.io/badge/npm-not%20published%20yet-lightgrey?style=flat-square)](https://github.com/Vitalii-Litvinchuk/nodelinq/releases)
 [![Node.js](https://img.shields.io/badge/node-%3E%3D24.0.0-339933?style=flat-square)](https://nodejs.org/)
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue?style=flat-square)](./LICENSE)
 

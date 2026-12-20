@@ -1,8 +1,6 @@
 # @nodelinq/core
 
-[![npm version](https://img.shields.io/npm/v/@nodelinq/core?style=flat-square)](https://www.npmjs.com/package/@nodelinq/core)
-[![npm downloads](https://img.shields.io/npm/dm/@nodelinq/core?style=flat-square)](https://www.npmjs.com/package/@nodelinq/core)
-[![install size](https://packagephobia.com/badge?p=@nodelinq/core)](https://packagephobia.com/result?p=@nodelinq/core)
+[![npm status](https://img.shields.io/badge/npm-not%20published%20yet-lightgrey?style=flat-square)](https://github.com/Vitalii-Litvinchuk/nodelinq/releases)
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue?style=flat-square)](https://github.com/Vitalii-Litvinchuk/nodelinq/blob/main/LICENSE)
 
 Shape-preserving, lazy, zero-dependency LINQ for **Node.js 24+**, designed for native TypeScript type stripping (`erasableSyntaxOnly: true`). Includes a bundled [Agent Skill](https://github.com/Vitalii-Litvinchuk/nodelinq/blob/main/packages/core/skills/nodelinq-usage/SKILL.md) (`npx skills sync`).

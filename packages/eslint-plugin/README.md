@@ -1,7 +1,6 @@
 # @nodelinq/eslint-plugin
 
-[![npm version](https://img.shields.io/npm/v/@nodelinq/eslint-plugin?style=flat-square)](https://www.npmjs.com/package/@nodelinq/eslint-plugin)
-[![install size](https://packagephobia.com/badge?p=@nodelinq/eslint-plugin)](https://packagephobia.com/result?p=@nodelinq/eslint-plugin)
+[![npm status](https://img.shields.io/badge/npm-not%20published%20yet-lightgrey?style=flat-square)](https://github.com/Vitalii-Litvinchuk/nodelinq/releases)
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue?style=flat-square)](https://github.com/Vitalii-Litvinchuk/nodelinq/blob/main/LICENSE)
 
 ESLint v9+ (Flat Config) and Oxlint JS plugin providing the `lossy-integer-conversion` rule for [`@nodelinq/core`](https://www.npmjs.com/package/@nodelinq/core) pipelines.

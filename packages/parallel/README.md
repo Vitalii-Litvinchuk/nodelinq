@@ -1,7 +1,6 @@
 # @nodelinq/parallel
 
-[![npm version](https://img.shields.io/npm/v/@nodelinq/parallel?style=flat-square)](https://www.npmjs.com/package/@nodelinq/parallel)
-[![install size](https://packagephobia.com/badge?p=@nodelinq/parallel)](https://packagephobia.com/result?p=@nodelinq/parallel)
+[![npm status](https://img.shields.io/badge/npm-not%20published%20yet-lightgrey?style=flat-square)](https://github.com/Vitalii-Litvinchuk/nodelinq/releases)
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue?style=flat-square)](https://github.com/Vitalii-Litvinchuk/nodelinq/blob/main/LICENSE)
 
 Multi-core PLINQ for Node.js `worker_threads` with zero-copy `SharedArrayBuffer` 2-pass compaction, explicit `env`, `AbortSignal`, and automatic single-threaded fallback. Built on [`@nodelinq/core`](https://www.npmjs.com/package/@nodelinq/core).

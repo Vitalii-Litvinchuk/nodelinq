@@ -1,6 +1,8 @@
 # @nodelinq/async
 
-[![npm status](https://img.shields.io/badge/npm-not%20published%20yet-lightgrey?style=flat-square)](https://github.com/Vitalii-Litvinchuk/nodelinq/releases)
+[![npm version](https://img.shields.io/npm/v/@nodelinq/async?style=flat-square)](https://www.npmjs.com/package/@nodelinq/async)
+[![npm downloads](https://img.shields.io/npm/dm/@nodelinq/async?style=flat-square)](https://www.npmjs.com/package/@nodelinq/async)
+[![install size](https://packagephobia.com/badge?p=@nodelinq/async)](https://packagephobia.com/result?p=@nodelinq/async)
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue?style=flat-square)](https://github.com/Vitalii-Litvinchuk/nodelinq/blob/main/LICENSE)
 
 Batched async LINQ for Node.js 24+ with `isThenable()` fast-paths, bounded concurrency, `AbortSignal`, `Symbol.asyncDispose`, and Node.js `Readable` shape preservation. Built on [`@nodelinq/core`](https://www.npmjs.com/package/@nodelinq/core).

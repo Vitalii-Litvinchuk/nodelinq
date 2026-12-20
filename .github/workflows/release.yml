@@ -50,5 +50,17 @@ jobs:
       - run: npm install -g npm@latest
       - run: npm ci --ignore-scripts
       - run: npm run build
-      # Tokenless OIDC Staged Publishing: stages packages on npmjs.com for 2FA batch approval + Sigstore provenance.
-      - run: npm stage publish --workspaces --access public
+      # Tokenless OIDC Staged Publishing (idempotent per workspace): skips versions already live on npmjs.
+      - name: Stage unpublished workspace packages via OIDC
+        run: |
+          set -euo pipefail
+          for dir in packages/core packages/eslint-plugin packages/async packages/parallel; do
+            name="$(node -p "require('./${dir}/package.json').name")"
+            version="$(node -p "require('./${dir}/package.json').version")"
+            if npm view "${name}@${version}" version >/dev/null 2>&1; then
+              echo "Skipping ${name}@${version}: already published on npmjs."
+            else
+              echo "Staging ${name}@${version} via OIDC Trusted Publishing..."
+              npm stage publish --workspace="${name}" --access public
+            fi
+          done

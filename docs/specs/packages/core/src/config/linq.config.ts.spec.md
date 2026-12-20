@@ -33,6 +33,9 @@
 ### `BIGINT_TYPED_NAMES`
 Множина імен конструкторів `BigInt64Array` / `BigUint64Array`.
 
+### `NARROW_FLOAT_TYPED_NAMES`
+Множина імен конструкторів вузьких float `TypedArray` (`Float16Array`, `Float32Array`), для яких доступна недеструктивна діагностика `NODELINQ_LOSSY_FLOAT`.
+
 ### `DEFAULT_SHAPES`
 Канонічні заморожені дескриптори базових форм.
 

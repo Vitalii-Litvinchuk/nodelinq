@@ -97,25 +97,32 @@ export function createEmptySequence<T>(): Seq<T, ArrayShape> {
 
 /** Create a lazy integer sequence covering [start, start + count). */
 export function createRangeSequence(start: number, count: number): Seq<number, ArrayShape> {
-  if (!Number.isFinite(count) || count < 0) {
-    throw new RangeError(MESSAGES.negativeNumericCount);
+  if (!Number.isSafeInteger(start)) {
+    throw new RangeError(MESSAGES.rangeStartInvalid);
   }
-  const total = Math.floor(count);
+  if (!Number.isSafeInteger(count) || count < 0) {
+    throw new RangeError(MESSAGES.rangeCountInvalid);
+  }
+  if (count > 0 && start > Number.MAX_SAFE_INTEGER - (count - 1)) {
+    throw new RangeError(MESSAGES.rangeOverflow);
+  }
+  const total = count === 0 ? 0 : count;
+  const base = start === 0 ? 0 : start;
   const reader = {
     shape: DEFAULT_SHAPES.array,
     singleUseMode: 'reusable' as const,
     tryGetCount: () => total,
-    tryGetAt: (index: number) => (index >= 0 && index < total ? start + index : undefined),
+    tryGetAt: (index: number) => (index >= 0 && index < total ? base + index : undefined),
     forEachWhile(sink: (item: number) => boolean): void {
       for (let i = 0; i < total; i++) {
-        if (!sink(start + i)) {
+        if (!sink(base + i)) {
           return;
         }
       }
     },
     *[Symbol.iterator](): Iterator<number> {
       for (let i = 0; i < total; i++) {
-        yield start + i;
+        yield base + i;
       }
     },
   };
@@ -124,10 +131,10 @@ export function createRangeSequence(start: number, count: number): Seq<number, A
 
 /** Create a lazy sequence yielding the same value count times. */
 export function createRepeatSequence<T>(value: T, count: number): Seq<T, ArrayShape> {
-  if (!Number.isFinite(count) || count < 0) {
-    throw new RangeError(MESSAGES.negativeNumericCount);
+  if (!Number.isSafeInteger(count) || count < 0) {
+    throw new RangeError(MESSAGES.repeatCountInvalid);
   }
-  const total = Math.floor(count);
+  const total = count === 0 ? 0 : count;
   const reader = {
     shape: DEFAULT_SHAPES.array,
     singleUseMode: 'reusable' as const,
@@ -318,14 +325,23 @@ class LinqSequence<T, S = ArrayShape> implements CoreOrderedSeq<T, S> {
   }
 
   skip(count: number): Seq<T, S> {
-    if (count <= 0) {
+    if (Number.isNaN(count) || count <= 0) {
       return this as unknown as Seq<T, S>;
+    }
+    if (count === Infinity) {
+      return this.next<T>({ kind: StageKind.Take, count: 0 });
     }
     return this.next<T>({ kind: StageKind.Skip, count: Math.floor(count) });
   }
 
   take(count: number): Seq<T, S> {
-    return this.next<T>({ kind: StageKind.Take, count: Math.max(0, Math.floor(count)) });
+    if (Number.isNaN(count) || count <= 0) {
+      return this.next<T>({ kind: StageKind.Take, count: 0 });
+    }
+    if (count === Infinity) {
+      return this as unknown as Seq<T, S>;
+    }
+    return this.next<T>({ kind: StageKind.Take, count: Math.floor(count) });
   }
 
   skipWhile(predicate: Predicate<T>): Seq<T, S> {
@@ -520,6 +536,9 @@ class LinqSequence<T, S = ArrayShape> implements CoreOrderedSeq<T, S> {
   }
 
   chunk(size: number): Seq<Seq<T, S>, ChunkShape<S>> {
+    if (!Number.isSafeInteger(size) || size <= 0) {
+      throw new RangeError(MESSAGES.invalidChunkSize);
+    }
     const nextStages = optimizeStages(this.stages, {
       kind: StageKind.Chunk,
       size,
@@ -893,6 +912,10 @@ class LinqSequence<T, S = ArrayShape> implements CoreOrderedSeq<T, S> {
     let best: number | undefined;
     this.forEachWhile((item) => {
       const value = selector ? selector(item) : (item as unknown as number);
+      if (Number.isNaN(value)) {
+        best = Number.NaN;
+        return false;
+      }
       if (best === undefined || value < best) {
         best = value;
       }
@@ -905,6 +928,10 @@ class LinqSequence<T, S = ArrayShape> implements CoreOrderedSeq<T, S> {
     let best: number | undefined;
     this.forEachWhile((item) => {
       const value = selector ? selector(item) : (item as unknown as number);
+      if (Number.isNaN(value)) {
+        best = Number.NaN;
+        return false;
+      }
       if (best === undefined || value > best) {
         best = value;
       }
@@ -919,6 +946,11 @@ class LinqSequence<T, S = ArrayShape> implements CoreOrderedSeq<T, S> {
     let bestKey: K | undefined;
     this.forEachWhile((item) => {
       const key = keySelector(item);
+      if (comparer === undefined && typeof key === 'number' && Number.isNaN(key)) {
+        bestItem = item;
+        bestKey = key;
+        return false;
+      }
       if (!hasBest) {
         hasBest = true;
         bestItem = item;
@@ -941,6 +973,11 @@ class LinqSequence<T, S = ArrayShape> implements CoreOrderedSeq<T, S> {
     let bestKey: K | undefined;
     this.forEachWhile((item) => {
       const key = keySelector(item);
+      if (comparer === undefined && typeof key === 'number' && Number.isNaN(key)) {
+        bestItem = item;
+        bestKey = key;
+        return false;
+      }
       if (!hasBest) {
         hasBest = true;
         bestItem = item;

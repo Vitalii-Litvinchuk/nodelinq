@@ -28,21 +28,8 @@ jobs:
       - run: npm run build
       - run: npm run typecheck
       - run: npm test
-      - name: Verify npm tarballs exclude non-runtime files
-        run: |
-          node -e '
-            const { execFileSync } = require("node:child_process");
-            const raw = execFileSync("npm", ["pack", "--dry-run", "--workspaces", "--json"], { encoding: "utf8" });
-            const packs = JSON.parse(raw);
-            const forbidden = ["docs/", "tests/", "type-tests/", "src/", "samples/", "scripts/"];
-            for (const pkg of packs) {
-              for (const f of pkg.files) {
-                if (forbidden.some((p) => f.path.startsWith(p)) || f.path.endsWith(".tsbuildinfo")) {
-                  throw new Error(`Forbidden path ${f.path} leaked into ${pkg.name} tarball`);
-                }
-              }
-            }
-          '
+      - name: Verify unpacked tarballs as an external consumer
+        run: npm run pack:verify
 
   publish:
     needs: verify

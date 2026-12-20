@@ -89,6 +89,12 @@ function compileStages(
         const prev = sourceRunner;
         const streamingStages = segment.stages;
         sourceRunner = (sink: (item: unknown) => boolean): void => {
+          for (let s = 0; s < streamingStages.length; s++) {
+            const st = streamingStages[s] as PipelineStage;
+            if (st.kind === StageKind.Take && st.count <= 0) {
+              return;
+            }
+          }
           let stopped = false;
           const abort = (): void => {
             stopped = true;

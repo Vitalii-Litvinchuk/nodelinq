@@ -1,6 +1,6 @@
 {
   "name": "@nodelinq/async",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "description": "Batched async LINQ sequences with bounded concurrency, AbortSignal, Node.js Readable support, and opt-in bridge.",
   "license": "MIT",
   "type": "module",
@@ -17,7 +17,7 @@
     "url": "https://github.com/Vitalii-Litvinchuk/nodelinq/issues"
   },
   "dependencies": {
-    "@nodelinq/core": "0.1.0"
+    "@nodelinq/core": "0.1.1"
   },
   "files": [
     "dist"
@@ -50,9 +50,6 @@
   "publishConfig": {
     "access": "public",
     "provenance": true
-  },
-  "scripts": {
-    "test": "node --test tests/async.test.ts"
   },
   "keywords": [
     "linq",

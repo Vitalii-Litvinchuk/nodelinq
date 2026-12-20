@@ -75,12 +75,13 @@ export const ResultKind = {
 
 /** Runtime constants governing opt-in prototype bridge installation. */
 export const BRIDGE_CONFIG = {
-  version: '0.1.0',
+  version: '0.1.1',
   globalSymbolKey: 'nodelinq.bridge',
   asEnumerableName: 'asEnumerable',
   operatorName: '$',
   fallbackOperatorName: 'linq',
   warningCodeLossyInteger: 'NODELINQ_LOSSY_INTEGER',
+  warningCodeLossyFloat: 'NODELINQ_LOSSY_FLOAT',
   warningCodeBridgeConflict: 'NODELINQ_BRIDGE_CONFLICT',
   envStrict: 'NODELINQ_STRICT',
   envDebug: 'NODELINQ_DEBUG',
@@ -117,6 +118,12 @@ export const INTEGER_TYPED_NAMES: ReadonlySet<string> = new Set([
 export const BIGINT_TYPED_NAMES: ReadonlySet<string> = new Set([
   'BigInt64Array',
   'BigUint64Array',
+]);
+
+/** Narrower floating-point TypedArray views susceptible to overflow/underflow from JS number. */
+export const NARROW_FLOAT_TYPED_NAMES: ReadonlySet<string> = new Set([
+  'Float16Array',
+  'Float32Array',
 ]);
 
 /** Frozen singleton descriptors for non-parameterized built-in shapes. */
@@ -223,10 +230,18 @@ export const MESSAGES = Object.freeze({
   lossyReasonNonFinite: 'is not finite and will become 0',
   lossyReasonFractional: 'will be truncated to an integer',
   lossyReasonOverflow: 'overflows target range and will wrap modulo range',
+  lossyFloat: (ctorName: string, value: number, reason: string, site: string): string =>
+    `Lossy float conversion to ${ctorName}: value ${String(value)} ${reason} at ${site}. Pass { strictFloat: 'ignore' } to silence this warning.`,
+  lossyFloatReasonOverflow: 'overflows target finite range and becomes non-finite',
+  lossyFloatReasonUnderflow: 'underflows subnormal range and becomes 0',
   bridgeVersionMismatch: (existing: string, incoming: string): string =>
     `Cannot install @nodelinq/core bridge v${incoming}: version v${existing} is already installed on globalThis.`,
   bridgeConflict: (protoName: string, propName: string): string =>
     `Skipped installing "${propName}" on ${protoName}: a non-nodelinq property with that name already exists.`,
   invalidTargetToken: 'Unsupported target shape token passed to .as() or .to().',
-  negativeNumericCount: 'Count must be a finite number.',
+  negativeNumericCount: 'Count must be a non-negative safe integer.',
+  rangeStartInvalid: 'Range start must be a safe integer.',
+  rangeCountInvalid: 'Range count must be a non-negative safe integer.',
+  rangeOverflow: 'Range exceeds JavaScript safe integer limits (start + count - 1 must be a safe integer).',
+  repeatCountInvalid: 'Repeat count must be a non-negative safe integer.',
 });

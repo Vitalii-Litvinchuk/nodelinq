@@ -51,10 +51,27 @@ function defaultCompare(a: unknown, b: unknown): number {
   if (a === b) {
     return 0;
   }
-  if (a === undefined || a === null) {
+  const aIsNaN = typeof a === 'number' && Number.isNaN(a);
+  const bIsNaN = typeof b === 'number' && Number.isNaN(b);
+  if (aIsNaN && bIsNaN) {
+    return 0;
+  }
+  if (aIsNaN) {
+    return 1;
+  }
+  if (bIsNaN) {
     return -1;
   }
-  if (b === undefined || b === null) {
+  if (a === null) {
+    return b === null ? 0 : -1;
+  }
+  if (b === null) {
+    return 1;
+  }
+  if (a === undefined) {
+    return b === undefined ? 0 : -1;
+  }
+  if (b === undefined) {
     return 1;
   }
   return (a as number) < (b as number) ? -1 : 1;

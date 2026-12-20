@@ -27,6 +27,12 @@
 Реалізація 7 політик (`native`, `truncate`, `round`, `floor`, `ceil`, `clamp`, `throw`).
 ### `isDevWarningEnabled`
 Перевіряє `NODE_ENV !== 'production'` або `NODELINQ_DEBUG=1`.
+### `isExplicitDebugEnabled`
+Перевіряє явне увімкнення `NODELINQ_DEBUG=1`.
+### `detectFloatLossReason`
+Недеструктивно визначає overflow/underflow при нативному записі JS `number` у `Float32Array` або `Float16Array`.
+### `maybeEmitLossyFloatWarning`
+Одноразово емітує `process.emitWarning` із кодом `NODELINQ_LOSSY_FLOAT` на пару `float:ctorName:site` без зміни даних.
 ### `detectLossReason`
 Повертає причину втрати точності (non-finite, fractional, overflow).
 ### `maybeEmitLossyWarning`

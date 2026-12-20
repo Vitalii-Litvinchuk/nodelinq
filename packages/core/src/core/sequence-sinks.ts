@@ -11,6 +11,7 @@ import {
   INTEGER_BOUNDS,
   INTEGER_TYPED_NAMES,
   MESSAGES,
+  NARROW_FLOAT_TYPED_NAMES,
   NumericPolicy,
   ShapeKind,
 } from '../config/linq.config.ts';
@@ -154,9 +155,16 @@ function collectCheckedBigInts(request: LowerRequest, ctorName: string): bigint[
 
 function collectCheckedNumbers(request: LowerRequest, ctorName: string): number[] {
   const isInteger = ctorName === 'Buffer' || INTEGER_TYPED_NAMES.has(ctorName);
+  const isNarrowFloat = !isInteger && NARROW_FLOAT_TYPED_NAMES.has(ctorName);
   const bounds = isInteger ? INTEGER_BOUNDS[ctorName] : undefined;
   const checkDev = isInteger && request.policy === NumericPolicy.Native && isDevWarningEnabled();
-  const entrySite = checkDev || request.policy === NumericPolicy.Throw ? captureCallSite() : 'unknown location';
+  const strictFloat = request.options?.strictFloat;
+  const checkFloat =
+    isNarrowFloat &&
+    strictFloat !== 'ignore' &&
+    (strictFloat === 'warn' || isExplicitDebugEnabled());
+  const entrySite =
+    checkDev || checkFloat || request.policy === NumericPolicy.Throw ? captureCallSite() : 'unknown location';
   const out: number[] = [];
 
   request.forEachWhile((item: unknown) => {
@@ -169,6 +177,10 @@ function collectCheckedNumbers(request: LowerRequest, ctorName: string): number[
       }
       out.push(applyNumericPolicy(item, request.policy, ctorName, bounds, entrySite));
     } else {
+      if (checkFloat) {
+        maybeEmitLossyFloatWarning(ctorName, item, entrySite);
+      }
+      // Always preserve native JS/IEEE-754 slot semantics — never transform float data silently.
       out.push(item);
     }
     return true;
@@ -216,6 +228,13 @@ function applyNumericPolicy(
   }
 }
 
+function isExplicitDebugEnabled(): boolean {
+  if (typeof process === 'undefined' || !process.env) {
+    return false;
+  }
+  return process.env[BRIDGE_CONFIG.envDebug] === BRIDGE_CONFIG.strictEnabledValue;
+}
+
 function isDevWarningEnabled(): boolean {
   if (typeof process === 'undefined' || !process.env) {
     return false;
@@ -224,6 +243,45 @@ function isDevWarningEnabled(): boolean {
     return true;
   }
   return process.env[BRIDGE_CONFIG.envNodeEnv] !== BRIDGE_CONFIG.productionEnvValue;
+}
+
+function detectFloatLossReason(ctorName: string, value: number): string | undefined {
+  if (!Number.isFinite(value) || value === 0) {
+    return undefined;
+  }
+  let narrowed: number;
+  if (ctorName === 'Float32Array') {
+    narrowed = Math.fround(value);
+  } else if (ctorName === 'Float16Array' && typeof Math.f16round === 'function') {
+    narrowed = Math.f16round(value);
+  } else {
+    return undefined;
+  }
+  if (!Number.isFinite(narrowed)) {
+    return MESSAGES.lossyFloatReasonOverflow;
+  }
+  if (narrowed === 0) {
+    return MESSAGES.lossyFloatReasonUnderflow;
+  }
+  return undefined;
+}
+
+function maybeEmitLossyFloatWarning(ctorName: string, value: number, site: string): void {
+  if (typeof process === 'undefined' || typeof process.emitWarning !== 'function') {
+    return;
+  }
+  const reason = detectFloatLossReason(ctorName, value);
+  if (reason === undefined) {
+    return;
+  }
+  const key = `float:${ctorName}:${site}`;
+  if (warnedSites.has(key)) {
+    return;
+  }
+  warnedSites.add(key);
+  process.emitWarning(MESSAGES.lossyFloat(ctorName, value, reason, site), {
+    code: BRIDGE_CONFIG.warningCodeLossyFloat,
+  });
 }
 
 function detectLossReason(
@@ -271,10 +329,10 @@ function captureCallSite(): string {
   for (let i = 1; i < lines.length; i++) {
     const line = (lines[i] as string).trim();
     if (
-      !line.includes('sequence-sinks.ts') &&
-      !line.includes('sequence.ts') &&
-      !line.includes('pipeline-runner.ts') &&
-      !line.includes('source-dispatcher.ts')
+      !line.includes('sequence-sinks.') &&
+      !line.includes('sequence.') &&
+      !line.includes('pipeline-runner.') &&
+      !line.includes('source-dispatcher.')
     ) {
       return line.replace(/^at\s+/, '');
     }

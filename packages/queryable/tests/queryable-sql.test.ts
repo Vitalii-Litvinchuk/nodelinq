@@ -224,7 +224,9 @@ describe('@nodelinq/queryable SQL compilation & safety', () => {
       .skip(5)
       .select((e) => ({ id: e.id, total: e.total_cents }));
 
-    toKyselyQuery(kDb, plan);
+    const kQuery = toKyselyQuery(kDb, plan);
+    const kRowsCheck: Promise<readonly { readonly id: number; readonly total: number }[]> = kQuery.execute();
+    void kRowsCheck;
     assert.ok(calls.some((c) => c === 'where:(status = paid AND total_cents > 100)'));
     assert.ok(calls.includes('limit:10'));
     assert.ok(calls.includes('offset:5'));

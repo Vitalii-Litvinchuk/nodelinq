@@ -1,6 +1,6 @@
 {
   "name": "@nodelinq/live",
-  "version": "0.2.0",
+  "version": "0.2.1",
   "description": "Incremental live collections and O(log N) B-Tree indexed LINQ views for Node.js 24+ without deep Proxy magic.",
   "license": "MIT",
   "type": "module",
@@ -18,7 +18,7 @@
     "url": "https://github.com/Vitalii-Litvinchuk/nodelinq/issues"
   },
   "dependencies": {
-    "@nodelinq/core": "0.2.0"
+    "@nodelinq/core": "0.2.1"
   },
   "files": [
     "dist"

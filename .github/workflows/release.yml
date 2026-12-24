@@ -25,6 +25,7 @@ jobs:
         with:
           node-version: 24
       - run: npm ci --ignore-scripts
+      - run: npm run check:workspace
       - run: npm run build
       - run: npm run typecheck
       - run: npm test
@@ -49,6 +50,7 @@ jobs:
           node-version: 24
       - run: npm install -g npm@latest
       - run: npm ci --ignore-scripts
+      - run: npm run check:workspace
       - run: npm run build
       # Tokenless OIDC Staged Publishing (idempotent per workspace): skips versions already live on npmjs.
       - name: Stage unpublished workspace packages via OIDC

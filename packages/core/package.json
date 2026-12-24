@@ -1,6 +1,6 @@
 {
   "name": "@nodelinq/core",
-  "version": "0.2.0",
+  "version": "0.2.1",
   "description": "Shape-preserving, lazy, zero-dependency LINQ for Node.js 24+ with opt-in .$ and asEnumerable() bridge.",
   "license": "MIT",
   "type": "module",

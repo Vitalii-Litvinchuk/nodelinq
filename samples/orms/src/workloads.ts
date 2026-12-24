@@ -410,7 +410,7 @@ export function createSqliteWorkloads(db: DatabaseSync): {
             total_cents: e.total_cents,
             risk_score: e.risk_score,
           }));
-        const rows = (await toKyselyQuery(kysely as unknown as KyselyDatabaseLike, plan).execute()) as OrderEventLightRow[];
+        const rows = await toKyselyQuery(kysely as unknown as KyselyDatabaseLike, plan).execute();
         return summarizeRows(rows);
       },
     },
@@ -434,8 +434,8 @@ export function createSqliteWorkloads(db: DatabaseSync): {
             total_cents: e.total_cents,
             risk_score: e.risk_score,
           }));
-        const qb = toDrizzleQuery(drizzle as unknown as DrizzleDatabaseLike, orderEventsSqlite as unknown as Record<string, unknown>, plan, dOps);
-        const rows = (await (qb as unknown as { all(): Promise<OrderEventLightRow[]> }).all());
+        const qb = toDrizzleQuery(drizzle as unknown as DrizzleDatabaseLike, orderEventsSqlite, plan, dOps);
+        const rows = await (qb as unknown as { all(): Promise<OrderEventLightRow[]> }).all();
         return summarizeRows(rows);
       },
     },

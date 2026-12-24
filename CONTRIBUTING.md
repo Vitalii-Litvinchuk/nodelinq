@@ -11,6 +11,8 @@ Thank you for contributing to the `@nodelinq/*` ecosystem.
 
 ```bash
 npm ci --ignore-scripts
+npm run hooks:install
+npm run check:workspace
 npm run build
 npm run typecheck
 npm test

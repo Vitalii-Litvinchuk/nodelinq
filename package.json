@@ -1,8 +1,8 @@
 {
   "name": "nodelinq-workspace",
   "private": true,
-  "version": "0.2.0",
-  "description": "Shape-preserving, lazy, zero-dependency LINQ ecosystem for Node.js 24+ (sync, async, multi-core worker_threads, and ESLint/Oxlint rules).",
+  "version": "0.2.1",
+  "description": "Shape-preserving, lazy LINQ ecosystem for Node.js 24+ (sync, async, multi-core worker_threads, SQL pushdown IR, incremental live views, and ESLint/Oxlint rules).",
   "type": "module",
   "license": "MIT",
   "engines": {
@@ -34,6 +34,8 @@
     "typecheck:budget": "tsc -p packages/core/tsconfig.type-tests-bridge.json --noEmit --extendedDiagnostics",
     "pack:check": "npm run build && npm pack --dry-run --workspaces --cache .context_cache/npm-cache",
     "pack:verify": "npm run build && node scripts/verify-tarballs.mjs",
+    "check:workspace": "node scripts/check-workspace-consistency.mjs",
+    "hooks:install": "git config core.hooksPath .githooks",
     "bench": "node packages/core/tests/bench.ts",
     "bench:live": "node packages/live/tests/live-bench.ts"
   },

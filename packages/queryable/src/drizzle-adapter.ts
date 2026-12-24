@@ -8,36 +8,37 @@ import { ExprOp, QUERYABLE_MESSAGES } from './config.ts';
 import type { PredicateExpr, ProjectionSpec, Queryable } from './contracts.ts';
 
 /** Drizzle helper operators passed cleanly by the caller (zero runtime lock-in). */
-export interface DrizzleOperators {
-  and(...conds: unknown[]): unknown;
-  or(...conds: unknown[]): unknown;
-  not(cond: unknown): unknown;
-  eq(col: unknown, val: unknown): unknown;
-  ne(col: unknown, val: unknown): unknown;
-  gt(col: unknown, val: unknown): unknown;
-  gte(col: unknown, val: unknown): unknown;
-  lt(col: unknown, val: unknown): unknown;
-  lte(col: unknown, val: unknown): unknown;
-  inArray(col: unknown, vals: unknown[]): unknown;
-  notInArray(col: unknown, vals: unknown[]): unknown;
-  isNull(col: unknown): unknown;
-  isNotNull(col: unknown): unknown;
-  like(col: unknown, pattern: string): unknown;
-  ilike?(col: unknown, pattern: string): unknown;
-  between(col: unknown, low: unknown, high: unknown): unknown;
-  asc(col: unknown): unknown;
-  desc(col: unknown): unknown;
-  sql: (strings: TemplateStringsArray, ...values: unknown[]) => unknown;
+export interface DrizzleOperators<TExpr = unknown, TCol = unknown> {
+  and(...conds: TExpr[]): TExpr;
+  or(...conds: TExpr[]): TExpr;
+  not(cond: TExpr): TExpr;
+  eq(col: TCol, val: unknown): TExpr;
+  ne(col: TCol, val: unknown): TExpr;
+  gt(col: TCol, val: unknown): TExpr;
+  gte(col: TCol, val: unknown): TExpr;
+  lt(col: TCol, val: unknown): TExpr;
+  lte(col: TCol, val: unknown): TExpr;
+  inArray(col: TCol, vals: unknown[]): TExpr;
+  notInArray(col: TCol, vals: unknown[]): TExpr;
+  isNull(col: TCol): TExpr;
+  isNotNull(col: TCol): TExpr;
+  like(col: TCol, pattern: string): TExpr;
+  ilike?(col: TCol, pattern: string): TExpr;
+  between(col: TCol, low: unknown, high: unknown): TExpr;
+  asc(col: TCol): TExpr;
+  desc(col: TCol): TExpr;
+  sql: (strings: TemplateStringsArray, ...values: unknown[]) => TExpr;
 }
 
-/** Minimal structural surface of a Drizzle select query builder. */
-export interface DrizzleQueryBuilderLike {
-  from(table: unknown): DrizzleQueryBuilderLike;
-  where(condition: unknown): DrizzleQueryBuilderLike;
-  groupBy(...cols: unknown[]): DrizzleQueryBuilderLike;
-  orderBy(...cols: unknown[]): DrizzleQueryBuilderLike;
-  limit(n: number): DrizzleQueryBuilderLike;
-  offset(n: number): DrizzleQueryBuilderLike;
+/** Minimal structural surface of a Drizzle select query builder preserving TResult. */
+export interface DrizzleQueryBuilderLike<TResult = unknown> {
+  from(table: unknown): DrizzleQueryBuilderLike<TResult>;
+  where(condition: unknown): DrizzleQueryBuilderLike<TResult>;
+  groupBy(...cols: unknown[]): DrizzleQueryBuilderLike<TResult>;
+  orderBy(...cols: unknown[]): DrizzleQueryBuilderLike<TResult>;
+  limit(n: number): DrizzleQueryBuilderLike<TResult>;
+  offset(n: number): DrizzleQueryBuilderLike<TResult>;
+  execute?(): Promise<TResult[]>;
 }
 
 /** Minimal structural surface of a Drizzle database instance. */
@@ -46,12 +47,12 @@ export interface DrizzleDatabaseLike {
   selectDistinct?(fields?: Record<string, unknown>): DrizzleQueryBuilderLike;
 }
 
-function mapOperator(
-  table: Record<string, unknown>,
+function mapOperator<TExpr, TCol>(
+  table: Partial<Readonly<Record<string, TCol>>>,
   node: Extract<PredicateExpr, { kind: 'compare' }>,
-  ops: DrizzleOperators,
-): unknown {
-  const col = table[node.column];
+  ops: DrizzleOperators<TExpr, TCol>,
+): TExpr {
+  const col = table[node.column] as TCol;
   switch (node.op) {
     case ExprOp.Eq:
       return ops.eq(col, node.value);
@@ -84,11 +85,11 @@ function mapOperator(
   }
 }
 
-function buildDrizzlePredicate(
-  table: Record<string, unknown>,
+function buildDrizzlePredicate<TExpr, TCol>(
+  table: Partial<Readonly<Record<string, TCol>>>,
   expr: PredicateExpr,
-  ops: DrizzleOperators,
-): unknown {
+  ops: DrizzleOperators<TExpr, TCol>,
+): TExpr {
   switch (expr.kind) {
     case 'const':
       return expr.value ? ops.sql`1 = 1` : ops.sql`1 = 0`;
@@ -103,10 +104,10 @@ function buildDrizzlePredicate(
   }
 }
 
-function buildDrizzleSelectShape(
-  table: Record<string, unknown>,
+function buildDrizzleSelectShape<TExpr, TCol>(
+  table: Partial<Readonly<Record<string, TCol>>>,
   specs: readonly ProjectionSpec[],
-  ops: DrizzleOperators,
+  ops: DrizzleOperators<TExpr, TCol>,
 ): Record<string, unknown> {
   const shape: Record<string, unknown> = {};
   for (let i = 0; i < specs.length; i++) {
@@ -139,29 +140,36 @@ function buildDrizzleSelectShape(
   return shape;
 }
 
-/** Compile a `@nodelinq/queryable` plan into a Drizzle ORM query builder (single `.where()` call). */
-export function toDrizzleQuery<T extends object, TResult extends object>(
+/** Compile a `@nodelinq/queryable` plan into a Drizzle ORM query builder (single `.where()` call), preserving TResult. */
+export function toDrizzleQuery<
+  T extends object,
+  TResult extends object = T,
+  TExpr = unknown,
+  TCol = unknown,
+>(
   db: DrizzleDatabaseLike,
-  table: Record<string, unknown>,
+  table: Partial<Readonly<Record<keyof T & string, TCol>>>,
   plan: Queryable<T, TResult>,
-  ops: DrizzleOperators,
-): DrizzleQueryBuilderLike {
+  ops: DrizzleOperators<TExpr, TCol>,
+): DrizzleQueryBuilderLike<TResult> {
   const ir = plan.toIR();
-  const fields = ir.select === undefined || ir.select.length === 0 ? undefined : buildDrizzleSelectShape(table, ir.select, ops);
-  let qb =
+  const tableCols = table as Partial<Readonly<Record<string, TCol>>>;
+  const fields = ir.select === undefined || ir.select.length === 0 ? undefined : buildDrizzleSelectShape(tableCols, ir.select, ops);
+  let qb = (
     ir.distinct && typeof db.selectDistinct === 'function'
       ? db.selectDistinct(fields).from(table)
-      : db.select(fields).from(table);
+      : db.select(fields).from(table)
+  ) as DrizzleQueryBuilderLike<TResult>;
 
   if (ir.where !== undefined) {
-    qb = qb.where(buildDrizzlePredicate(table, ir.where, ops));
+    qb = qb.where(buildDrizzlePredicate(tableCols, ir.where, ops));
   }
   if (ir.groupBy !== undefined && ir.groupBy.length > 0) {
-    qb = qb.groupBy(...ir.groupBy.map((c) => table[c]));
+    qb = qb.groupBy(...ir.groupBy.map((c) => tableCols[c]));
   }
   if (ir.orderBy.length > 0) {
     qb = qb.orderBy(
-      ...ir.orderBy.map((o) => (o.direction === 'desc' ? ops.desc(table[o.column]) : ops.asc(table[o.column]))),
+      ...ir.orderBy.map((o) => (o.direction === 'desc' ? ops.desc(tableCols[o.column] as TCol) : ops.asc(tableCols[o.column] as TCol))),
     );
   }
   if (ir.limit !== undefined) {

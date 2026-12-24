@@ -1,13 +1,15 @@
 # NodeLINQ (@nodelinq/*)
 
-> Shape-preserving, lazy LINQ ecosystem for Node.js 24+ with native TypeScript `erasableSyntaxOnly` support, batched async streams, multi-core `worker_threads` + `SharedArrayBuffer` PLINQ, and ESLint/Oxlint lossy-integer rules.
+> Shape-preserving, lazy LINQ ecosystem for Node.js 24+ with native TypeScript `erasableSyntaxOnly` support, batched async streams, multi-core `worker_threads` + `SharedArrayBuffer` PLINQ, Column Proxy SQL pushdown IR, incremental B-Tree live views, and ESLint/Oxlint lossy conversion rules.
 
 ## Packages
 
-- [@nodelinq/core](./packages/core/README.md): Zero-dependency synchronous shape-preserving `Seq<T, S>`, `$()`, `asEnumerable()`, `Linq`, opt-in `./bridge` (`.$`) and `./bridge-linq` (`.linq`), and `.numeric()` integer policies.
-- [@nodelinq/async](./packages/async/README.md): Micro-batched `AsyncSeq<T, S>` with synchronous `isThenable` fast-path, bounded concurrency, `AbortSignal`, `Symbol.asyncDispose`, Node.js `Readable` shape preservation, `./register` (`.asAsync()`), and `./bridge`.
+- [@nodelinq/core](./packages/core/README.md): Zero-dependency synchronous shape-preserving `Seq<T, S>`, `$()`, `asEnumerable()`, `Linq`, opt-in `./bridge` (`.$`) and `./bridge-linq` (`.linq`), `.numeric()` integer policies, and `strictFloat` warnings.
+- [@nodelinq/async](./packages/async/README.md): Micro-batched `AsyncSeq<T, S>`, `asyncFromBatches()` for cursor drivers, synchronous `isThenable` fast-path, bounded concurrency, `AbortSignal`, `Symbol.asyncDispose`, Node.js `Readable` shape preservation, `./register` (`.asAsync()`), and `./bridge`.
 - [@nodelinq/parallel](./packages/parallel/README.md): Multi-core PLINQ on `worker_threads` with zero-copy `SharedArrayBuffer` 2-pass compaction, explicit `env`, lazy `unref()` pool, and `./register` (`.asParallel()`).
-- [@nodelinq/eslint-plugin](./packages/eslint-plugin/README.md): ESLint v9+ (Flat Config) and Oxlint JS plugin providing `@nodelinq/lossy-integer-conversion`.
+- [@nodelinq/eslint-plugin](./packages/eslint-plugin/README.md): ESLint v9+ (Flat Config) and Oxlint JS plugin providing `@nodelinq/lossy-integer-conversion` and `@nodelinq/lossy-float-conversion`.
+- [@nodelinq/queryable](./packages/queryable/README.md): Type-safe Column Proxy SQL Pushdown IR (`sqlite` / `postgres`) with zero native deps and structural Kysely (`./kysely`) / Drizzle (`./drizzle`) adapters preserving `TResult`.
+- [@nodelinq/live](./packages/live/README.md): Incremental keyed collections and O(log N) B-Tree indexed live LINQ views with delta coalescing, Top-K suppression, `LiveParam`, and `using` disposal.
 
 ## Bundled Agent Skill
 

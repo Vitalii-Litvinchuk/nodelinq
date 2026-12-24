@@ -6,27 +6,42 @@
 import { ExprOp, QUERYABLE_MESSAGES } from './config.ts';
 import type { PredicateExpr, ProjectionSpec, Queryable } from './contracts.ts';
 
+/** Supported binary and null-check operators emitted by the Kysely adapter. */
+export type KyselyBinaryOp =
+  | '='
+  | '!='
+  | '>'
+  | '>='
+  | '<'
+  | '<='
+  | 'in'
+  | 'not in'
+  | 'like'
+  | 'ilike'
+  | 'is'
+  | 'is not';
+
 /** Minimal structural surface of Kysely's ExpressionBuilder. */
-export interface KyselyExpressionBuilderLike {
-  (column: unknown, op: string, value: unknown): unknown;
-  and(exprs: readonly unknown[]): unknown;
-  or(exprs: readonly unknown[]): unknown;
-  not(expr: unknown): unknown;
-  lit(value: unknown): unknown;
-  fn: Record<string, (col: string) => { as(alias: string): unknown }>;
+export interface KyselyExpressionBuilderLike<TExpr = unknown> {
+  (column: string | TExpr, op: KyselyBinaryOp, value: unknown): TExpr;
+  and(exprs: readonly TExpr[]): TExpr;
+  or(exprs: readonly TExpr[]): TExpr;
+  not(expr: TExpr): TExpr;
+  lit(value: unknown): TExpr;
+  fn: Record<string, (col: string) => { as(alias: string): TExpr }>;
 }
 
 /** Minimal structural surface of Kysely's SelectQueryBuilder. */
-export interface KyselySelectBuilderLike {
-  selectAll(): KyselySelectBuilderLike;
-  select(selection: unknown): KyselySelectBuilderLike;
-  distinct(): KyselySelectBuilderLike;
-  where(expr: unknown): KyselySelectBuilderLike;
-  groupBy(cols: readonly string[]): KyselySelectBuilderLike;
-  orderBy(col: string, direction: 'asc' | 'desc'): KyselySelectBuilderLike;
-  limit(limit: number): KyselySelectBuilderLike;
-  offset(offset: number): KyselySelectBuilderLike;
-  execute(): Promise<unknown[]>;
+export interface KyselySelectBuilderLike<TResult = unknown> {
+  selectAll(): KyselySelectBuilderLike<TResult>;
+  select(selection: unknown): KyselySelectBuilderLike<TResult>;
+  distinct(): KyselySelectBuilderLike<TResult>;
+  where(expr: unknown): KyselySelectBuilderLike<TResult>;
+  groupBy(cols: readonly string[]): KyselySelectBuilderLike<TResult>;
+  orderBy(col: string, direction: 'asc' | 'desc'): KyselySelectBuilderLike<TResult>;
+  limit(limit: number): KyselySelectBuilderLike<TResult>;
+  offset(offset: number): KyselySelectBuilderLike<TResult>;
+  execute(): Promise<TResult[]>;
 }
 
 /** Minimal structural surface of Kysely<DB>. */
@@ -34,7 +49,7 @@ export interface KyselyDatabaseLike {
   selectFrom(table: string): KyselySelectBuilderLike;
 }
 
-function buildKyselyPredicate(eb: KyselyExpressionBuilderLike, expr: PredicateExpr): unknown {
+function buildKyselyPredicate<TExpr>(eb: KyselyExpressionBuilderLike<TExpr>, expr: PredicateExpr): TExpr {
   switch (expr.kind) {
     case 'const':
       return expr.value ? eb.lit(1) : eb(eb.lit(1), '=', eb.lit(0));
@@ -79,7 +94,7 @@ function buildKyselyPredicate(eb: KyselyExpressionBuilderLike, expr: PredicateEx
   }
 }
 
-function buildKyselyAggregate(eb: KyselyExpressionBuilderLike, spec: ProjectionSpec): unknown {
+function buildKyselyAggregate<TExpr>(eb: KyselyExpressionBuilderLike<TExpr>, spec: ProjectionSpec): TExpr {
   const fnName = spec.aggregate ?? 'count';
   const fn = eb.fn[fnName];
   if (typeof fn !== 'function') {
@@ -89,13 +104,13 @@ function buildKyselyAggregate(eb: KyselyExpressionBuilderLike, spec: ProjectionS
   return fn(col).as(spec.alias);
 }
 
-/** Compile a `@nodelinq/queryable` plan into a Kysely SelectQueryBuilder. */
-export function toKyselyQuery<T extends object, TResult extends object>(
+/** Compile a `@nodelinq/queryable` plan into a Kysely SelectQueryBuilder preserving TResult. */
+export function toKyselyQuery<T extends object, TResult extends object = T>(
   db: KyselyDatabaseLike,
   plan: Queryable<T, TResult>,
-): KyselySelectBuilderLike {
+): KyselySelectBuilderLike<TResult> {
   const ir = plan.toIR();
-  let qb = db.selectFrom(ir.table);
+  let qb = db.selectFrom(ir.table) as KyselySelectBuilderLike<TResult>;
 
   if (ir.distinct) {
     qb = qb.distinct();

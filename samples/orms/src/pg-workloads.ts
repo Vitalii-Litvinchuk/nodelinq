@@ -373,7 +373,7 @@ export async function createPgWorkloads(
             total_cents: e.total_cents,
             risk_score: e.risk_score,
           }));
-        const rows = (await toKyselyQuery(kysely as unknown as KyselyDatabaseLike, plan).execute()) as OrderEventLightRow[];
+        const rows = await toKyselyQuery(kysely as unknown as KyselyDatabaseLike, plan).execute();
         return summarizeRows(rows);
       },
     },
@@ -397,8 +397,8 @@ export async function createPgWorkloads(
             total_cents: e.total_cents,
             risk_score: e.risk_score,
           }));
-        const qb = toDrizzleQuery(drizzle as unknown as DrizzleDatabaseLike, orderEventsPg as unknown as Record<string, unknown>, plan, dOps);
-        const rows = (await (qb as unknown as PromiseLike<OrderEventLightRow[]>));
+        const qb = toDrizzleQuery(drizzle as unknown as DrizzleDatabaseLike, orderEventsPg, plan, dOps);
+        const rows = await (qb as unknown as PromiseLike<OrderEventLightRow[]>);
         return summarizeRows(rows);
       },
     },

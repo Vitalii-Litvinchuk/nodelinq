@@ -1,11 +1,13 @@
 {
   "projectTitle": "NodeLINQ (@nodelinq/*)",
-  "description": "Shape-preserving, lazy, zero-dependency LINQ ecosystem for Node.js 24+ covering sync collections, batched async streams, multi-core worker_threads, and ESLint/Oxlint lossy-integer checks.",
+  "description": "Shape-preserving, lazy LINQ ecosystem for Node.js 24+ covering sync collections, batched async streams, multi-core worker_threads, Column Proxy SQL pushdown IR (Kysely/Drizzle), incremental B-Tree live views, and ESLint/Oxlint lossy conversion checks.",
   "folders": [
     "packages/core",
     "packages/async",
     "packages/parallel",
-    "packages/eslint-plugin"
+    "packages/eslint-plugin",
+    "packages/queryable",
+    "packages/live"
   ],
   "excludeFolders": [
     "docs",
@@ -28,7 +30,9 @@
     "Use the closing .$ getter to lower back into the original collection shape instead of calling .toArray().",
     "Call .as(Array) before projecting constrained shapes (String, Map, TypedArray, Buffer) outside their element domain.",
     "State rounding/overflow intent on integer TypedArrays and Buffer via .numeric('round' | 'clamp' | 'truncate' | 'throw').",
-    "Pass external values via explicit env in @nodelinq/parallel; worker_threads callbacks cannot capture lexical closures."
+    "Pass external values via explicit env in @nodelinq/parallel; worker_threads callbacks cannot capture lexical closures.",
+    "Use @nodelinq/queryable Column Proxy plans to push WHERE/SELECT/GROUP BY/LIMIT into SQLite, PostgreSQL, Kysely, or Drizzle without Function.prototype.toString() parsing.",
+    "Dispose @nodelinq/live views via using / Symbol.dispose or unsubscribe() to prevent listener leaks."
   ],
   "previousVersions": []
 }

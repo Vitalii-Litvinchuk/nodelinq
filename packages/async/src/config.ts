@@ -4,7 +4,7 @@
 
 /** Runtime defaults and bridge metadata for @nodelinq/async. */
 export const ASYNC_CONFIG = Object.freeze({
-  version: '0.2.0',
+  version: '0.2.1',
   defaultBatchSize: 64,
   defaultConcurrency: 1,
   globalSymbolKey: 'nodelinq.async.bridge',

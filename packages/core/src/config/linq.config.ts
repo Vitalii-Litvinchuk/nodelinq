@@ -75,7 +75,7 @@ export const ResultKind = {
 
 /** Runtime constants governing opt-in prototype bridge installation. */
 export const BRIDGE_CONFIG = {
-  version: '0.2.0',
+  version: '0.2.1',
   globalSymbolKey: 'nodelinq.bridge',
   asEnumerableName: 'asEnumerable',
   operatorName: '$',

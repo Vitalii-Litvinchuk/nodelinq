@@ -1,0 +1,6 @@
+#!/bin/sh
+ROOT_DIR="$(git rev-parse --show-toplevel)"
+
+node "$ROOT_DIR/scripts/check-workspace-consistency.mjs" || exit 1
+
+exit 0

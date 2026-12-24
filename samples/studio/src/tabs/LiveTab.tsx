@@ -2,6 +2,7 @@ import { createEffect, createSignal, For, onSettled } from 'solid-js';
 import { $ } from '@nodelinq/core';
 import { createLiveCollection, createLiveParam } from '@nodelinq/live';
 import { formatUsd, type OrderRecord } from '../data/fakeapi.ts';
+import { CodePlayground } from '../lib/CodePlayground.tsx';
 import { useLiveView } from '../lib/use-live-view.ts';
 
 export interface LiveTabProps {
@@ -23,6 +24,7 @@ export function LiveTab(props: LiveTabProps) {
 
   const rows = useLiveView(topView);
 
+  const [orderCount, setOrderCount] = createSignal(collection.size);
   const [minTotalDollars, setMinTotalDollars] = createSignal(0);
   const [liveMs, setLiveMs] = createSignal<number | null>(null);
   const [fullRecomputeMs, setFullRecomputeMs] = createSignal<number | null>(null);
@@ -36,7 +38,9 @@ export function LiveTab(props: LiveTabProps) {
   createEffect(
     () => props.orders,
     (orders) => {
+      collection.clear();
       collection.setMany(orders);
+      setOrderCount(collection.size);
     },
   );
 
@@ -99,6 +103,7 @@ export function LiveTab(props: LiveTabProps) {
       created_at: new Date().toISOString().slice(0, 10),
     });
     setLiveMs(performance.now() - t0);
+    setOrderCount(collection.size);
     setFullRecomputeMs(measureFull(minTotalParam.get()));
     setMutations((n) => n + 1);
   };
@@ -122,6 +127,7 @@ export function LiveTab(props: LiveTabProps) {
     }
     collection.clear();
     collection.setMany(props.orders);
+    setOrderCount(collection.size);
     minTotalParam.set(0);
     setMinTotalDollars(0);
     setMutations(0);
@@ -137,7 +143,7 @@ export function LiveTab(props: LiveTabProps) {
       <div class="tab-intro">
         <div>
           <h2>Live Top Orders</h2>
-          <p>Incremental B-Tree view over {collection.size} orders — updates outside the Top-12 window skip UI renders.</p>
+          <p>Top 12 highest orders out of {orderCount()}.</p>
         </div>
         <span class="pkg-name">@nodelinq/live</span>
       </div>
@@ -215,16 +221,38 @@ export function LiveTab(props: LiveTabProps) {
         </div>
 
         <div class="surface-panel">
-          <p class="panel-label">Solid Hook</p>
-          <pre class="code-block">{`const topOrders = collection
-  .live()
-  .withParam('minTotal', minTotalParam)
-  .where((r, p) => r.total_cents >= p.minTotal)
+          <CodePlayground
+            label="Try @nodelinq/live live (Ctrl+Enter)"
+            initialCode={`// Create a keyed collection indexed by order id
+const col = createLiveCollection((r) => r.id);
+// Load current orders into the live collection
+col.setMany(orders);
+// Reactive threshold parameter (no hidden closures)
+const minP = createLiveParam(10000);
+// Build an incremental Top-5 query view
+const view = col.live()
+  // Attach minP as params.min
+  .withParam('min', minP)
+  // Keep orders at or above the active threshold
+  .where((r, p) => r.total_cents >= p.min)
+  // Sort highest total first inside the B-Tree index
   .orderByDescending((r) => r.total_cents)
-  .take(12)
+  // Cap output to the Top 5 orders
+  .take(5)
+  // Materialize the live view handle
   .build();
-
-const rows = useLiveView(topOrders);`}</pre>
+// Read initial Top-5 order codes
+const before = view.snapshot().map((r) => r.code);
+// Raise threshold — view updates incrementally
+minP.set(50000);
+// Read updated Top-5 order codes
+const after = view.snapshot().map((r) => r.code);
+// Unsubscribe and release internal index listeners
+view.dispose();
+// Return both snapshots for comparison
+return { before, after };`}
+            scope={{ createLiveCollection, createLiveParam, orders: props.orders }}
+          />
           <div class="callout">
             Use <code class="code-inline">LiveCollection</code> when rows update frequently and only a small slice is displayed.
           </div>

@@ -50,6 +50,7 @@ export interface OpsDataset {
 
 interface CacheEnvelope {
   readonly savedAtMs: number;
+  readonly limit: number;
   readonly products: readonly ProductRecord[];
   readonly users: readonly UserRecord[];
   readonly orders: readonly OrderRecord[];
@@ -59,12 +60,15 @@ const API_BASE = 'https://fakeapi.dev/api/v1';
 const CACHE_KEY = 'nodelinq-ops-fakeapi-v1';
 const CACHE_TTL_MS = 15 * 60 * 1000;
 
-function readCache(): CacheEnvelope | null {
+function readCache(limit: number): CacheEnvelope | null {
   try {
     const raw = window.localStorage.getItem(CACHE_KEY);
     if (!raw) return null;
     const parsed = JSON.parse(raw) as CacheEnvelope;
     if (!parsed || typeof parsed.savedAtMs !== 'number' || Date.now() - parsed.savedAtMs > CACHE_TTL_MS) {
+      return null;
+    }
+    if (parsed.limit !== limit) {
       return null;
     }
     if (!Array.isArray(parsed.products) || !Array.isArray(parsed.orders) || parsed.orders.length === 0) {
@@ -76,13 +80,49 @@ function readCache(): CacheEnvelope | null {
   }
 }
 
-function writeCache(products: readonly ProductRecord[], users: readonly UserRecord[], orders: readonly OrderRecord[]): void {
+function writeCache(
+  limit: number,
+  products: readonly ProductRecord[],
+  users: readonly UserRecord[],
+  orders: readonly OrderRecord[],
+): void {
   try {
-    const payload: CacheEnvelope = { savedAtMs: Date.now(), products, users, orders };
+    const payload: CacheEnvelope = { savedAtMs: Date.now(), limit, products, users, orders };
     window.localStorage.setItem(CACHE_KEY, JSON.stringify(payload));
   } catch {
     // Ignore storage quota or private-mode errors.
   }
+}
+
+/** Remove cached fakeapi.dev data from localStorage. */
+export function clearOpsCache(): void {
+  try {
+    window.localStorage.removeItem(CACHE_KEY);
+  } catch {
+    // Ignore private-mode errors.
+  }
+}
+
+async function fetchPagedList(
+  resource: string,
+  targetCount: number,
+  signal: AbortSignal,
+): Promise<{ status: number; ok: boolean; items: Record<string, unknown>[] }> {
+  const perPage = Math.min(100, targetCount);
+  const pages = Math.max(1, Math.ceil(targetCount / 100));
+  const collected: Record<string, unknown>[] = [];
+  for (let page = 1; page <= pages; page++) {
+    const res = await fetchJson(`${API_BASE}/${resource}?page=${String(page)}&per_page=${String(perPage)}`, signal);
+    if (!res.ok) {
+      return { status: res.status, ok: false, items: collected };
+    }
+    const batch = extractList(res.body);
+    collected.push(...batch);
+    if (batch.length < perPage || collected.length >= targetCount) {
+      break;
+    }
+  }
+  return { status: 200, ok: true, items: collected.slice(0, targetCount) };
 }
 
 function extractList(payload: unknown): Record<string, unknown>[] {
@@ -228,10 +268,15 @@ function buildFallbackDataset(note: string): OpsDataset {
   };
 }
 
-/** Load real products, users, and orders from fakeapi.dev (3 requests, cached 15 min). */
-export async function loadOpsDataset(options: { readonly forceRefresh?: boolean; readonly signal: AbortSignal }): Promise<OpsDataset> {
+/** Load real products, users, and orders from fakeapi.dev with configurable size and 15-min cache. */
+export async function loadOpsDataset(options: {
+  readonly limit?: number;
+  readonly forceRefresh?: boolean;
+  readonly signal: AbortSignal;
+}): Promise<OpsDataset> {
+  const limit = Math.max(10, Math.min(200, options.limit ?? 100));
   if (!options.forceRefresh) {
-    const cached = readCache();
+    const cached = readCache(limit);
     if (cached !== null) {
       return {
         products: cached.products,
@@ -239,16 +284,16 @@ export async function loadOpsDataset(options: { readonly forceRefresh?: boolean;
         orders: cached.orders,
         origin: 'cache',
         syncedAt: new Date(cached.savedAtMs).toLocaleTimeString(),
-        note: 'Loaded from 15-min local cache.',
+        note: `Loaded ${String(cached.orders.length)} orders from 15-min local cache.`,
       };
     }
   }
 
   try {
     const [prodRes, userRes, ordRes] = await Promise.all([
-      fetchJson(`${API_BASE}/products?per_page=100`, options.signal),
-      fetchJson(`${API_BASE}/users?per_page=100`, options.signal),
-      fetchJson(`${API_BASE}/orders?per_page=100`, options.signal),
+      fetchPagedList('products', limit, options.signal),
+      fetchPagedList('users', limit, options.signal),
+      fetchPagedList('orders', limit, options.signal),
     ]);
 
     if (prodRes.status === 429 || userRes.status === 429 || ordRes.status === 429) {
@@ -258,15 +303,15 @@ export async function loadOpsDataset(options: { readonly forceRefresh?: boolean;
       return buildFallbackDataset(`fakeapi.dev unavailable (HTTP ${String(ordRes.ok ? prodRes.status : ordRes.status)}).`);
     }
 
-    const products = extractList(prodRes.body).map(normalizeProduct);
-    const users = userRes.ok ? extractList(userRes.body).map(normalizeUser) : [];
-    const orders = hydrateOrders(extractList(ordRes.body), users, products);
+    const products = prodRes.items.map(normalizeProduct);
+    const users = userRes.ok ? userRes.items.map(normalizeUser) : [];
+    const orders = hydrateOrders(ordRes.items, users, products);
 
     if (products.length === 0 || orders.length === 0) {
       return buildFallbackDataset('fakeapi.dev returned empty data — showing offline fallback.');
     }
 
-    writeCache(products, users, orders);
+    writeCache(limit, products, users, orders);
     return {
       products,
       users,

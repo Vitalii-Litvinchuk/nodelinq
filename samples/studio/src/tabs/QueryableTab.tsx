@@ -5,6 +5,7 @@ import { toDrizzleQuery, type DrizzleDatabaseLike, type DrizzleOperators } from 
 import { toKyselyQuery, type KyselyDatabaseLike, type KyselyExpressionBuilderLike, type KyselySelectBuilderLike } from '@nodelinq/queryable/kysely';
 import { formatUsd, type DataOrigin, type OrderRecord } from '../data/fakeapi.ts';
 import { createOrdersSqliteDb, runSqliteWithPlan, type SqlExecutionResult } from '../db/sqlite-wasm.ts';
+import { CodePlayground } from '../lib/CodePlayground.tsx';
 
 export interface QueryableTabProps {
   readonly orders: readonly OrderRecord[];
@@ -332,6 +333,34 @@ export function QueryableTab(props: QueryableTabProps) {
           <pre class="code-block">{`${compiled().postgres.sql}\n-- params: ${JSON.stringify(compiled().postgres.params)}`}</pre>
           <p class="panel-label">Kysely &amp; Drizzle Adapters</p>
           <pre class="code-block">{`// Kysely\n${adapterPreview().kysely}\n\n// Drizzle\n${adapterPreview().drizzle}`}</pre>
+          <CodePlayground
+            label="Try @nodelinq/queryable live (Ctrl+Enter)"
+            initialCode={`// Available: queryable, runSql (executes in SQLite WASM)
+const plan = queryable('order_events')
+  .where((e) => e.total_cents.gte(10000))
+  .groupBy((e) => [e.status])
+  .aggregate((e, agg) => ({
+    status: e.status,
+    orders: agg.count(),
+    max_cents: agg.max(e.total_cents),
+  }))
+  .orderByDescending((r) => r.orders);
+
+const compiled = plan.toSql('sqlite');
+return {
+  sqlite: compiled,
+  postgres: plan.toSql('postgres'),
+  rows: runSql(compiled.sql, compiled.params),
+};`}
+            scope={{
+              queryable,
+              runSql: (sql: string, params: readonly unknown[]) => {
+                const instance = db();
+                if (instance === null) throw new Error('SQLite is still initializing.');
+                return runSqliteWithPlan(instance, sql, params).rows;
+              },
+            }}
+          />
         </div>
       </div>
     </section>

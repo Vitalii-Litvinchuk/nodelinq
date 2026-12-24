@@ -1,5 +1,5 @@
 import { createSignal, For, Show } from 'solid-js';
-import { asyncFromBatches } from '@nodelinq/async';
+import { async$, asyncFromBatches } from '@nodelinq/async';
 import {
   fetchOrdersPage,
   formatUsd,
@@ -7,6 +7,7 @@ import {
   type ProductRecord,
   type UserRecord,
 } from '../data/fakeapi.ts';
+import { CodePlayground } from '../lib/CodePlayground.tsx';
 
 export interface AsyncTabProps {
   readonly orders: readonly OrderRecord[];
@@ -202,14 +203,16 @@ export function AsyncTab(props: AsyncTabProps) {
         </div>
 
         <div class="surface-panel">
-          <p class="panel-label">Pipeline Code</p>
-          <pre class="code-block">{`const rows = await asyncFromBatches(orderPages(), { signal })
-  .where((o) =>
-    o.total_cents >= ${String(minAmount() * 100)} &&
-    (${statusFilter() === 'all' ? 'true' : `o.status === '${statusFilter()}'`})
-  )
-  .take(${String(takeCount())})
-  .toArray();`}</pre>
+          <CodePlayground
+            label="Try @nodelinq/async live (Ctrl+Enter)"
+            initialCode={`// Available: async$, asyncFromBatches, orders
+return await async$(orders)
+  .where((o) => o.total_cents >= 10000)
+  .take(5)
+  .select((o) => ({ code: o.code, status: o.status, total: o.total_cents / 100 }))
+  .toArray();`}
+            scope={{ async$, asyncFromBatches, orders: props.orders }}
+          />
           <div class="callout">
             Pages are fetched sequentially (`per_page=25`) and stop immediately after <strong>take({takeCount()})</strong>
             completes, avoiding unnecessary API requests.

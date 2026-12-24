@@ -1,6 +1,7 @@
 import { createMemo, createSignal, For } from 'solid-js';
-import { $, asEnumerable, NumericPolicy } from '@nodelinq/core';
+import { $, asEnumerable, Linq, NumericPolicy } from '@nodelinq/core';
 import type { ProductRecord } from '../data/fakeapi.ts';
+import { CodePlayground } from '../lib/CodePlayground.tsx';
 
 export interface CoreTabProps {
   readonly products: readonly ProductRecord[];
@@ -232,10 +233,17 @@ export function CoreTab(props: CoreTabProps) {
             </div>
           </div>
           <div class="output-box">{shapeExample().out}</div>
-          <pre class="code-block">{`const items = $(products)
-  .where((p) => (!cat || p.category === cat) && matches(p, q))
-  .orderByDescending((p) => p.price)
-  .$;`}</pre>
+          <CodePlayground
+            label="Try @nodelinq/core live (Ctrl+Enter)"
+            initialCode={`// Available: $, asEnumerable, Linq, NumericPolicy, products
+return $(products)
+  .where((p) => p.price >= 50)
+  .orderByDescending((p) => p.rating)
+  .take(5)
+  .select((p) => ({ title: p.title, price: p.price, rating: p.rating }))
+  .$;`}
+            scope={{ $, asEnumerable, Linq, NumericPolicy, products: props.products }}
+          />
         </div>
       </div>
     </section>

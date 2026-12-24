@@ -10,4 +10,6 @@
 ### `Policy`
 Псевдонім типу значень `NumericPolicy` із `@nodelinq/core`.
 ### `CoreTab`
-Демонстрація `@nodelinq/core`: збереження форми, `.numeric(...)`, `strictFloat` і порівняння fused pipeline проти `Array.prototype`.
+Демонстрація `@nodelinq/core`: живий каталог товарів `fakeapi.dev`, shape-preserving приклади та редагований `CodePlayground`.
+### `CodePlayground`
+Імпортований компонент живого редагування коду з `../lib/CodePlayground.tsx`.

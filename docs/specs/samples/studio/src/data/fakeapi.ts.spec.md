@@ -19,6 +19,10 @@
 Читає кешовані дані з `localStorage` у межах TTL.
 ### `writeCache`
 Зберігає отриманий знімок `fakeapi.dev` у `localStorage`.
+### `clearOpsCache`
+Очищує локальний кеш `fakeapi.dev` із `localStorage`.
+### `fetchPagedList`
+Завантажує до `targetCount` записів із `fakeapi.dev` (по `100` на сторінку, до `2` сторінок для економії квоти).
 ### `extractList`
 Безпечно витягує масив `data` з відповіді `fakeapi.dev`.
 ### `fetchJson`

@@ -1,5 +1,5 @@
-import { createSignal, For, onSettled, Show } from 'solid-js';
-import { loadOpsDataset, type OpsDataset } from './data/fakeapi.ts';
+import { createMemo, createSignal, For, onSettled, Show } from 'solid-js';
+import { clearOpsCache, loadOpsDataset, type OpsDataset } from './data/fakeapi.ts';
 import { readHashTab, SHOWCASE_TABS, writeHashTab, type TabId } from './lib/hash-tab.ts';
 import { AsyncTab } from './tabs/AsyncTab.tsx';
 import { CoreTab } from './tabs/CoreTab.tsx';
@@ -7,6 +7,8 @@ import { EslintTab } from './tabs/EslintTab.tsx';
 import { LiveTab } from './tabs/LiveTab.tsx';
 import { ParallelTab } from './tabs/ParallelTab.tsx';
 import { QueryableTab } from './tabs/QueryableTab.tsx';
+
+const ORDER_LIMITS = [25, 50, 100, 200] as const;
 
 function originBadgeClass(origin: OpsDataset['origin']): string {
   if (origin === 'live') return 'badge badge-accent';
@@ -22,20 +24,26 @@ function originLabel(origin: OpsDataset['origin']): string {
 
 export function App() {
   const [activeTab, setActiveTab] = createSignal<TabId>(readHashTab());
+  const [limit, setLimit] = createSignal<number>(100);
   const [dataset, setDataset] = createSignal<OpsDataset | null>(null);
   const [loading, setLoading] = createSignal(true);
   const [error, setError] = createSignal<string | null>(null);
+  const [cacheNotice, setCacheNotice] = createSignal<string | null>(null);
 
   let activeController: AbortController | undefined;
 
-  const syncData = async (forceRefresh: boolean) => {
+  const activePkg = createMemo(() => SHOWCASE_TABS.find((t) => t.id === activeTab())?.pkg ?? '@nodelinq/core');
+  const activeNpmUrl = createMemo(() => `https://www.npmjs.com/package/${activePkg()}`);
+
+  const syncData = async (nextLimit: number, forceRefresh: boolean) => {
     activeController?.abort();
     const controller = new AbortController();
     activeController = controller;
     setLoading(true);
     setError(null);
+    setCacheNotice(null);
     try {
-      const next = await loadOpsDataset({ forceRefresh, signal: controller.signal });
+      const next = await loadOpsDataset({ limit: nextLimit, forceRefresh, signal: controller.signal });
       setDataset(next);
     } catch (err) {
       if (!(err instanceof DOMException && err.name === 'AbortError')) {
@@ -46,8 +54,19 @@ export function App() {
     }
   };
 
+  const handleLimitChange = (nextLimit: number) => {
+    setLimit(nextLimit);
+    void syncData(nextLimit, false);
+  };
+
+  const handleClearCache = () => {
+    clearOpsCache();
+    setCacheNotice('Local cache cleared.');
+    void syncData(limit(), true);
+  };
+
   onSettled(() => {
-    void syncData(false);
+    void syncData(limit(), false);
     const onHash = () => setActiveTab(readHashTab());
     window.addEventListener('hashchange', onHash);
     return () => {
@@ -76,54 +95,70 @@ export function App() {
 
   return (
     <div class="studio-shell">
-      <header class="studio-header">
-        <div>
-          <h1 class="studio-title">NodeLINQ Ops</h1>
-          <p class="studio-subtitle">Catalog, orders, SQL queries, and live updates on real commerce data.</p>
-        </div>
-        <div class="controls-row">
+      <header class="studio-topbar">
+        <nav class="step-nav" role="tablist" aria-label="Workspace sections">
+          <For each={SHOWCASE_TABS}>
+            {(tab, idx) => (
+              <button
+                id={`tab-${tab.id}`}
+                type="button"
+                role="tab"
+                class="step-tab"
+                aria-selected={activeTab() === tab.id ? 'true' : 'false'}
+                aria-controls={`panel-${tab.id}`}
+                tabindex={activeTab() === tab.id ? 0 : -1}
+                onClick={() => selectTab(tab.id)}
+                onKeyDown={(e) => handleTabKeyDown(e, idx())}
+              >
+                <span class="step-num">{tab.step}</span>
+                <span>{tab.label}</span>
+              </button>
+            )}
+          </For>
+        </nav>
+
+        <div class="dataset-controls">
           <Show when={dataset()}>
             {(ds) => (
               <span class={originBadgeClass(ds().origin)} title={ds().note}>
-                {originLabel(ds().origin)} · {ds().orders.length} orders
+                {originLabel(ds().origin)} · {ds().orders.length}
               </span>
             )}
           </Show>
+          <select
+            class="limit-select"
+            aria-label="Row limit"
+            value={limit()}
+            disabled={loading()}
+            onChange={(e) => handleLimitChange(Number(e.currentTarget.value))}
+          >
+            <For each={ORDER_LIMITS}>{(n) => <option value={n}>{n} rows</option>}</For>
+          </select>
           <button
             type="button"
-            class="btn"
+            class="btn btn-sm"
             disabled={loading()}
-            onClick={() => void syncData(true)}
+            onClick={() => void syncData(limit(), true)}
           >
-            {loading() ? 'Syncing...' : 'Refresh'}
+            {loading() ? 'Syncing…' : 'Refresh'}
+          </button>
+          <button
+            type="button"
+            class="btn btn-sm"
+            disabled={loading()}
+            onClick={handleClearCache}
+          >
+            Clear cache
           </button>
         </div>
       </header>
 
-      <nav class="step-nav" role="tablist" aria-label="Workspace sections">
-        <For each={SHOWCASE_TABS}>
-          {(tab, idx) => (
-            <button
-              id={`tab-${tab.id}`}
-              type="button"
-              role="tab"
-              class="step-tab"
-              aria-selected={activeTab() === tab.id ? 'true' : 'false'}
-              aria-controls={`panel-${tab.id}`}
-              tabindex={activeTab() === tab.id ? 0 : -1}
-              onClick={() => selectTab(tab.id)}
-              onKeyDown={(e) => handleTabKeyDown(e, idx())}
-            >
-              <span class="step-num">{tab.step}</span>
-              <span>{tab.label}</span>
-            </button>
-          )}
-        </For>
-      </nav>
-
-      <main>
+      <main class="studio-main">
         <Show when={error()}>
-          <div class="callout callout-danger">{error()}</div>
+          <div class="callout callout-danger" style={{ 'margin-bottom': '14px' }}>{error()}</div>
+        </Show>
+        <Show when={cacheNotice()}>
+          <div class="callout" style={{ 'margin-bottom': '14px' }} aria-live="polite">{cacheNotice()}</div>
         </Show>
 
         <Show
@@ -131,7 +166,7 @@ export function App() {
           fallback={
             <div class="surface-panel" aria-live="polite">
               <p class="panel-label">Loading</p>
-              <p style={{ margin: 0, color: 'var(--ink-muted)' }}>Fetching catalog, users, and orders from fakeapi.dev…</p>
+              <p style={{ margin: 0, color: 'var(--ink-muted)' }}>Fetching data from fakeapi.dev…</p>
             </div>
           }
         >
@@ -142,24 +177,26 @@ export function App() {
                   {ds().note}
                 </div>
               </Show>
-              <Show when={activeTab() === 'catalog'}>
-                <CoreTab products={ds().products} />
-              </Show>
-              <Show when={activeTab() === 'orders'}>
-                <AsyncTab orders={ds().orders} users={ds().users} products={ds().products} />
-              </Show>
-              <Show when={activeTab() === 'sql'}>
-                <QueryableTab orders={ds().orders} origin={ds().origin} />
-              </Show>
-              <Show when={activeTab() === 'live'}>
-                <LiveTab orders={ds().orders} />
-              </Show>
-              <Show when={activeTab() === 'workers'}>
-                <ParallelTab products={ds().products} />
-              </Show>
-              <Show when={activeTab() === 'lint'}>
-                <EslintTab />
-              </Show>
+              <div class="tab-host">
+                <div class="tab-pane" data-active={activeTab() === 'catalog' ? 'true' : 'false'}>
+                  <CoreTab products={ds().products} />
+                </div>
+                <div class="tab-pane" data-active={activeTab() === 'orders' ? 'true' : 'false'}>
+                  <AsyncTab orders={ds().orders} users={ds().users} products={ds().products} />
+                </div>
+                <div class="tab-pane" data-active={activeTab() === 'sql' ? 'true' : 'false'}>
+                  <QueryableTab orders={ds().orders} origin={ds().origin} />
+                </div>
+                <div class="tab-pane" data-active={activeTab() === 'live' ? 'true' : 'false'}>
+                  <LiveTab orders={ds().orders} />
+                </div>
+                <div class="tab-pane" data-active={activeTab() === 'workers' ? 'true' : 'false'}>
+                  <ParallelTab products={ds().products} />
+                </div>
+                <div class="tab-pane" data-active={activeTab() === 'lint' ? 'true' : 'false'}>
+                  <EslintTab />
+                </div>
+              </div>
             </>
           )}
         </Show>
@@ -172,8 +209,8 @@ export function App() {
             GitHub
           </a>
           {' · '}
-          <a href="https://www.npmjs.com/package/@nodelinq/core" target="_blank" rel="noreferrer">
-            npm
+          <a href={activeNpmUrl()} target="_blank" rel="noreferrer">
+            npm ({activePkg()})
           </a>
         </span>
       </footer>

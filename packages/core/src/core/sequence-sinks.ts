@@ -96,6 +96,9 @@ function lowerToMap(request: LowerRequest): Map<unknown, unknown> {
 }
 
 function lowerToBuffer(request: LowerRequest): Buffer {
+  if (typeof Buffer === 'undefined') {
+    throw new TypeError('Node.js Buffer is not available in this runtime. Use Uint8Array instead.');
+  }
   const numbers = collectCheckedNumbers(request, 'Buffer');
   const buf = request.options?.shared === 'shared'
     ? Buffer.from(new SharedArrayBuffer(numbers.length))

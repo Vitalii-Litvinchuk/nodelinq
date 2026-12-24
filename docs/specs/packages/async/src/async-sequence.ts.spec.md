@@ -26,7 +26,11 @@
 ### `ShapeToken`
 Імпортований тип з `@nodelinq/core`.
 ### `shapeToToken`
-Відображає `ShapeDescriptor` у відповідний конструктор-токен.
+Відображає `ShapeDescriptor` у відповідний конструктор-токен (із browser-safe фолбеком `Uint8Array`, коли `Buffer` відсутній).
+### `getNodeReadableCtor`
+Ледачо повертає `node:stream.Readable` через `process.getBuiltinModule('node:stream')` у Node.js або `undefined` у браузері.
+### `ReadableConstructor`
+Псевдонім типу `typeof Readable` для безпечного звуження без runtime-імпорту.
 ### `isAsyncIterable`
 Перевіряє наявність `[Symbol.asyncIterator]`.
 ### `isIterable`

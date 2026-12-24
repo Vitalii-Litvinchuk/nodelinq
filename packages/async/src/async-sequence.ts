@@ -8,8 +8,7 @@
  *   collections -> Promise<Lower<S, T>>)
  */
 
-import { Readable } from 'node:stream';
-import { inspect } from 'node:util';
+import type { Readable } from 'node:stream';
 import {
   $,
   NumericPolicy,
@@ -32,6 +31,15 @@ import type {
 } from './contracts.ts';
 
 const ASYNC_SEQ_BRAND = Symbol('nodelinq.async.sequence');
+const INSPECT_CUSTOM = Symbol.for('nodejs.util.inspect.custom');
+
+type ReadableConstructor = typeof Readable;
+
+function getNodeReadableCtor(): ReadableConstructor | undefined {
+  const proc = typeof process !== 'undefined' ? (process as { getBuiltinModule?: (id: string) => unknown }) : undefined;
+  const stream = proc?.getBuiltinModule?.('node:stream') as { Readable?: ReadableConstructor } | undefined;
+  return stream?.Readable;
+}
 
 type AsyncShapeMeta =
   | { readonly kind: 'async-iterator' }
@@ -61,7 +69,8 @@ export function createAsyncSequence<T, S = AsyncIteratorShape>(
     throw new RangeError(ASYNC_MESSAGES.invalidBatchSize);
   }
 
-  if (source instanceof Readable) {
+  const ReadableCtor = getNodeReadableCtor();
+  if (ReadableCtor !== undefined && source instanceof ReadableCtor) {
     const objectMode = source.readableObjectMode;
     const highWaterMark = source.readableHighWaterMark;
     const meta: AsyncShapeMeta = { kind: 'readable', objectMode, highWaterMark };
@@ -699,10 +708,14 @@ export class BatchedAsyncSequence<T, S = AsyncIteratorShape> implements AsyncSeq
   }
 
   toNodeReadable(options?: { readonly highWaterMark?: number; readonly objectMode?: boolean; readonly signal?: AbortSignal }): Readable {
+    const ReadableCtor = getNodeReadableCtor();
+    if (ReadableCtor === undefined) {
+      throw new TypeError('Node.js Readable streams are not available in this runtime.');
+    }
     const objectMode = options?.objectMode ?? (this.meta.kind === 'readable' ? this.meta.objectMode : true);
     const highWaterMark = options?.highWaterMark ?? (this.meta.kind === 'readable' ? this.meta.highWaterMark : 64 * 1024);
     const signal = options?.signal ?? this.signal;
-    return Readable.from(this[Symbol.asyncIterator](), { objectMode, highWaterMark, signal });
+    return ReadableCtor.from(this[Symbol.asyncIterator](), { objectMode, highWaterMark, signal });
   }
 
   async toArray(signal?: AbortSignal): Promise<T[]> {
@@ -908,7 +921,7 @@ export class BatchedAsyncSequence<T, S = AsyncIteratorShape> implements AsyncSeq
     }
   }
 
-  [inspect.custom](): string {
+  [INSPECT_CUSTOM](): string {
     return `AsyncSeq<${this.meta.kind}> [lazy, not inspected]`;
   }
 }
@@ -924,7 +937,7 @@ function shapeToToken(shape: ShapeDescriptor): ShapeToken {
     case ShapeKind.ReadonlyMap:
       return Map;
     case ShapeKind.Buffer:
-      return Buffer;
+      return typeof Buffer !== 'undefined' ? Buffer : Uint8Array;
     case ShapeKind.Typed:
       return shape.ctor as ShapeToken;
     default:

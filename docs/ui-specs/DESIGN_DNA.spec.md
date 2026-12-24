@@ -1,0 +1,31 @@
+# Design DNA — NodeLINQ Studio (`DESIGN_DNA.spec.md`)
+
+- **Aesthetic**: `Editorial Technical Lab` (спокійна інженерна лабораторія без візуального шуму та AI-градієнтів)
+- **Color Palette (`60–30–10`, Warm Stone + Deep Mineral Teal)**:
+  - Canvas (`60–70%`): `--bg: oklch(0.975 0.006 85)` (теплий паперовий тон, без мертвого `#fff` чи сірого `#808080`)
+  - Surface / Panel (`20–30%`): `--surface: oklch(0.992 0.003 85)`, `--surface-sunken: oklch(0.948 0.008 85)`
+  - Ink Primary: `--ink: oklch(0.22 0.015 240)` (контраст > 12:1 до canvas)
+  - Ink Secondary: `--ink-muted: oklch(0.46 0.014 240)` (контраст > 5.5:1)
+  - Border Hairline: `--line: oklch(0.875 0.009 85)`
+  - Primary Accent (`<= 8%`): `--accent: oklch(0.47 0.095 178)` (глибокий мінеральний бірюзово-смарагдовий)
+  - Accent Soft: `--accent-soft: oklch(0.935 0.025 178)`
+  - Semantic Warn / Error: `--warn: oklch(0.58 0.14 70)`, `--danger: oklch(0.52 0.17 25)`
+  - Code Block Surface: `--code-bg: oklch(0.20 0.014 245)` із `--code-ink: oklch(0.92 0.010 85)` (високий контраст для коду й SQL)
+- **Typography**:
+  - Sans: `system-ui, -apple-system, "Segoe UI", Roboto, sans-serif` (0 зовнішніх webfont-запитів, миттєвий рендер, `CLS = 0`)
+  - Mono: `ui-monospace, "Cascadia Code", "JetBrains Mono", Menlo, monospace`
+  - Display: `line-height: 1.15`, `letter-spacing: -0.025em`
+  - Body: `15px`, `line-height: 1.55`, `max-width: 70ch`
+  - Numbers / Timings / Tables: `font-variant-numeric: tabular-nums`
+- **Optical Geometry**:
+  - Outer panel radius: `12px`, padding: `20px` → inner controls/code radius: `8px` (`R_inner = max(0, R_outer - pad)` або концентричний крок `12 -> 8 -> 6`).
+  - Групування через простір і легкий зсув тону поверхні замість вкладених «карток у картці».
+- **Anti-AI-Slop Checklist**:
+  - Нуль фіолетово-рожевих/неонових градієнтів, нуль `✨`-спарклів, нуль однакових 3-карткових сіток із круглими іконками.
+- **5 UX States**:
+  - `Empty`: чіткий starter-стан з кнопкою запуску.
+  - `Loading`: стабільний zero-CLS індикатор для `sql.js` і `fakeapi.dev`.
+  - `Populated`: таблиці з `tabular-nums`, живий SQL/код і таймінги.
+  - `Edge/Overflow`: `overflow-x: auto` на таблицях та коді, перенос довгих рядків без обрізання.
+  - `Error`: інлайн-банер із зрозумілим текстом і кнопкою повтору/фолбеку.
+- **Motion**: `cubic-bezier(0.22, 1, 0.36, 1)` (`140–200ms`) + `@media (prefers-reduced-motion: reduce)`.

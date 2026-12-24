@@ -4,7 +4,7 @@
  * on AsyncIterator and Node.js Readable.
  */
 
-import { Readable } from 'node:stream';
+import type { Readable } from 'node:stream';
 import {
   BridgeConflictError,
   BridgeVersionError,
@@ -63,6 +63,12 @@ interface AsyncBridgeState {
   readonly getterFn: () => unknown;
 }
 
+function getNodeReadableCtor(): typeof Readable | undefined {
+  const proc = typeof process !== 'undefined' ? (process as { getBuiltinModule?: (id: string) => unknown }) : undefined;
+  const stream = proc?.getBuiltinModule?.('node:stream') as { Readable?: typeof Readable } | undefined;
+  return stream?.Readable;
+}
+
 /** Install the opt-in async bridge on AsyncIterator.prototype and Readable.prototype. */
 export function installAsyncBridge(options?: {
   readonly operatorName?: string;
@@ -91,9 +97,11 @@ export function installAsyncBridge(options?: {
     };
   }
 
-  const targets: { readonly name: string; readonly proto: object }[] = [
-    { name: 'Readable.prototype', proto: Readable.prototype },
-  ];
+  const targets: { readonly name: string; readonly proto: object }[] = [];
+  const ReadableCtor = getNodeReadableCtor();
+  if (ReadableCtor !== undefined) {
+    targets.push({ name: 'Readable.prototype', proto: ReadableCtor.prototype });
+  }
   const asyncGenProto = Object.getPrototypeOf((async function* () {})());
   const asyncIterProto = asyncGenProto ? Object.getPrototypeOf(asyncGenProto) : null;
   if (asyncIterProto && asyncIterProto !== Object.prototype) {

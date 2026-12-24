@@ -23,3 +23,5 @@
 Додає опціональний метод розширення (`.asAsync()`, `.asParallel()`) на `LinqSequence.prototype` без циклічних залежностей.
 ### `deleteSequenceMethod`
 Видаляє зареєстрований метод розширення з `LinqSequence.prototype`.
+### `formatInspectItem`
+Форматує елемент для `[Symbol.for('nodejs.util.inspect.custom')]()` через `process.getBuiltinModule('node:util')` у Node.js із безпечним фолбеком `String(value)` у браузері.

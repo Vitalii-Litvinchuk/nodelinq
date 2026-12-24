@@ -24,7 +24,7 @@ export function readSource<T>(source: unknown, options?: AsEnumerableOptions): S
   if (Array.isArray(source)) {
     return createArrayReader(source as readonly T[]);
   }
-  if (Buffer.isBuffer(source)) {
+  if (typeof Buffer !== 'undefined' && Buffer.isBuffer(source)) {
     return createBufferReader(source) as unknown as SourceReader<T>;
   }
   if (ArrayBuffer.isView(source) && !(source instanceof DataView)) {

@@ -3,7 +3,6 @@
  * LinqSequence<T, S> class. Zero Atom-to-Atom dependencies.
  */
 
-import { inspect } from 'node:util';
 import {
   BRIDGE_CONFIG,
   DEFAULT_SHAPES,
@@ -46,6 +45,16 @@ import { optimizeStages } from './stage-optimizer.ts';
 
 const SEQ_BRAND = Symbol('nodelinq.sequence');
 const GROUP_KEY = Symbol('nodelinq.groupKey');
+const INSPECT_CUSTOM = Symbol.for('nodejs.util.inspect.custom');
+
+function formatInspectItem(value: unknown): string {
+  const proc = typeof process !== 'undefined' ? (process as { getBuiltinModule?: (id: string) => unknown }) : undefined;
+  const util = proc?.getBuiltinModule?.('node:util') as { inspect?: (v: unknown, opts: { depth: number }) => string } | undefined;
+  if (typeof util?.inspect === 'function') {
+    return util.inspect(value, { depth: 1 });
+  }
+  return String(value);
+}
 
 const typedDescriptorCache = new Map<Function, ShapeDescriptor>();
 
@@ -198,7 +207,7 @@ function resolveTokenShape(target: ShapeToken, options?: AsEnumerableOptions | T
   if (target === Iterator) {
     return DEFAULT_SHAPES.iterator;
   }
-  if (target === Buffer) {
+  if (typeof Buffer !== 'undefined' && target === Buffer) {
     return DEFAULT_SHAPES.buffer;
   }
   if (typeof target === 'function') {
@@ -1024,7 +1033,7 @@ class LinqSequence<T, S = ArrayShape> implements CoreOrderedSeq<T, S> {
     return `[Seq<${this.shape.ctorName}>]`;
   }
 
-  [inspect.custom](): string {
+  [INSPECT_CUSTOM](): string {
     // Never drain a single-use Iterator when logging/inspecting.
     if (this.root.singleUseMode === 'single-use' || this.shape.kind === ShapeKind.Iterator) {
       return `Seq<${this.shape.ctorName}> [lazy, not inspected]`;
@@ -1040,7 +1049,7 @@ class LinqSequence<T, S = ArrayShape> implements CoreOrderedSeq<T, S> {
       return true;
     });
     const suffix = truncated ? ', ...' : '';
-    const body = sample.map((x) => inspect(x, { depth: 1 })).join(', ');
+    const body = sample.map(formatInspectItem).join(', ');
     return `Seq<${this.shape.ctorName}> [${body}${suffix}]`;
   }
 }

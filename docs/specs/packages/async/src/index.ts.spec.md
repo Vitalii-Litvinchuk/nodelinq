@@ -23,3 +23,5 @@
 Додає `.asAsync(batchSize?)` на `LinqSequence.prototype` для прямого чейнінгу з `@nodelinq/core`.
 ### `unregisterAsyncExtension`
 Видаляє `.asAsync()` з `LinqSequence.prototype`.
+### `getNodeReadableCtor`
+Повертає `node:stream.Readable` через `process.getBuiltinModule('node:stream')` у Node.js або `undefined` у браузері для безпечної установки async-моста.

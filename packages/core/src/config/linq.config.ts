@@ -193,14 +193,14 @@ export const DEFAULT_SHAPES = Object.freeze({
   }),
   buffer: Object.freeze({
     kind: ShapeKind.Buffer,
-    ctor: Buffer,
+    ctor: typeof Buffer !== 'undefined' ? Buffer : Uint8Array,
     unit: TextUnit.CodePoint,
     readonlyMode: 'mutable' as const,
     ctorName: 'Buffer',
   }),
   iterator: Object.freeze({
     kind: ShapeKind.Iterator,
-    ctor: Iterator,
+    ctor: typeof Iterator !== 'undefined' ? Iterator : Object,
     unit: TextUnit.CodePoint,
     readonlyMode: 'mutable' as const,
     ctorName: 'Iterator',

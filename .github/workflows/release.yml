@@ -54,7 +54,7 @@ jobs:
       - name: Stage unpublished workspace packages via OIDC
         run: |
           set -euo pipefail
-          for dir in packages/core packages/eslint-plugin packages/async packages/parallel; do
+          for dir in packages/core packages/eslint-plugin packages/async packages/parallel packages/live packages/queryable; do
             name="$(node -p "require('./${dir}/package.json').name")"
             version="$(node -p "require('./${dir}/package.json').version")"
             if npm view "${name}@${version}" version >/dev/null 2>&1; then

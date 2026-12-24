@@ -11,7 +11,29 @@
 import type { DatabaseSync } from 'node:sqlite';
 import { $ } from '@nodelinq/core';
 import { async$ } from '@nodelinq/async';
-import { and, eq, gt, lt, sql as dsql } from 'drizzle-orm';
+import { queryable } from '@nodelinq/queryable';
+import { toDrizzleQuery, type DrizzleDatabaseLike, type DrizzleOperators } from '@nodelinq/queryable/drizzle';
+import { toKyselyQuery, type KyselyDatabaseLike } from '@nodelinq/queryable/kysely';
+import {
+  and,
+  asc,
+  between,
+  desc,
+  eq,
+  gt,
+  gte,
+  inArray,
+  isNotNull,
+  isNull,
+  like,
+  lt,
+  lte,
+  ne,
+  not,
+  notInArray,
+  or,
+  sql as dsql,
+} from 'drizzle-orm';
 import { BENCH_CONFIG } from './config.ts';
 import type {
   AggregateSummary,
@@ -345,6 +367,78 @@ export function createSqliteWorkloads(db: DatabaseSync): {
         return summarizeRows(rows);
       },
     },
+    {
+      name: 'W4 / @nodelinq/queryable raw SQLite (5 cols)',
+      workload: 'W4',
+      run(): AggregateSummary {
+        const plan = queryable<RawSqliteOrderEventRow>('order_events')
+          .where((e) =>
+            e.is_archived.eq(0)
+              .and(e.status.eq('paid'))
+              .and(e.total_cents.gt(MIN_TOTAL))
+              .and(e.risk_score.lt(MAX_RISK)),
+          )
+          .orderBy((e) => e.id)
+          .select((e) => ({
+            id: e.id,
+            country_code: e.country_code,
+            status: e.status,
+            total_cents: e.total_cents,
+            risk_score: e.risk_score,
+          }));
+        const { sql, params } = plan.toSql('sqlite');
+        const rows = db.prepare(sql).all(...(params as (string | number | null)[])) as unknown as OrderEventLightRow[];
+        return summarizeRows(rows);
+      },
+    },
+    {
+      name: 'W4 / @nodelinq/queryable Kysely adapter (5 cols)',
+      workload: 'W4',
+      async run(): Promise<AggregateSummary> {
+        const plan = queryable<RawSqliteOrderEventRow>('order_events')
+          .where((e) =>
+            e.is_archived.eq(0)
+              .and(e.status.eq('paid'))
+              .and(e.total_cents.gt(MIN_TOTAL))
+              .and(e.risk_score.lt(MAX_RISK)),
+          )
+          .orderBy((e) => e.id)
+          .select((e) => ({
+            id: e.id,
+            country_code: e.country_code,
+            status: e.status,
+            total_cents: e.total_cents,
+            risk_score: e.risk_score,
+          }));
+        const rows = (await toKyselyQuery(kysely as unknown as KyselyDatabaseLike, plan).execute()) as OrderEventLightRow[];
+        return summarizeRows(rows);
+      },
+    },
+    {
+      name: 'W4 / @nodelinq/queryable Drizzle adapter (5 cols)',
+      workload: 'W4',
+      async run(): Promise<AggregateSummary> {
+        const dOps: DrizzleOperators = { and, or, not, eq, ne, gt, gte, lt, lte, inArray, notInArray, isNull, isNotNull, like, between, asc, desc, sql: dsql };
+        const plan = queryable<RawSqliteOrderEventRow>('order_events')
+          .where((e) =>
+            e.is_archived.eq(0)
+              .and(e.status.eq('paid'))
+              .and(e.total_cents.gt(MIN_TOTAL))
+              .and(e.risk_score.lt(MAX_RISK)),
+          )
+          .orderBy((e) => e.id)
+          .select((e) => ({
+            id: e.id,
+            country_code: e.country_code,
+            status: e.status,
+            total_cents: e.total_cents,
+            risk_score: e.risk_score,
+          }));
+        const qb = toDrizzleQuery(drizzle as unknown as DrizzleDatabaseLike, orderEventsSqlite as unknown as Record<string, unknown>, plan, dOps);
+        const rows = (await (qb as unknown as { all(): Promise<OrderEventLightRow[]> }).all());
+        return summarizeRows(rows);
+      },
+    },
 
     // =========================================================================
     // W6: Falsification workload (blocking orderBy + groupBy: memory vs SQL pushdown)
@@ -400,6 +494,28 @@ export function createSqliteWorkloads(db: DatabaseSync): {
           .execute();
         return rows
           .map((r) => ({ country: r.country, count: Number(r.count), topTotalCents: Number(r.topTotalCents) }));
+      },
+    },
+    {
+      name: 'W6 / @nodelinq/queryable raw SQLite GROUP BY + MAX',
+      workload: 'W6',
+      run(): readonly GroupedCountrySummary[] {
+        const plan = queryable<RawSqliteOrderEventRow>('order_events')
+          .where((e) => e.is_archived.eq(0).and(e.status.eq('paid')))
+          .groupBy((e) => [e.country_code])
+          .aggregate((e, agg) => ({
+            country: e.country_code,
+            count: agg.count(),
+            topTotalCents: agg.max(e.total_cents),
+          }))
+          .orderBy((r) => r.country);
+        const { sql, params } = plan.toSql('sqlite');
+        const rows = db.prepare(sql).all(...(params as (string | number | null)[])) as unknown as {
+          country: string;
+          count: number;
+          topTotalCents: number;
+        }[];
+        return rows.map((r) => ({ country: r.country, count: Number(r.count), topTotalCents: Number(r.topTotalCents) }));
       },
     },
   ];

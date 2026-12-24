@@ -7,7 +7,7 @@ const ROOT_DIR = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const TSC_CLI = join(ROOT_DIR, 'node_modules', 'typescript', 'bin', 'tsc');
 
 /** Topological build order ensuring @nodelinq/core builds before dependents. */
-export const PACKAGES = ['core', 'eslint-plugin', 'async', 'parallel'];
+export const PACKAGES = ['core', 'eslint-plugin', 'async', 'parallel', 'live', 'queryable'];
 
 /** Recursively copy hand-authored ambient `.d.ts` files from `src/` into `dist/`. */
 export function copyAmbientDeclarations(srcDir, distDir) {

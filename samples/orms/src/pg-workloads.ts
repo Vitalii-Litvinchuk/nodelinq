@@ -9,7 +9,30 @@
 
 import { $ } from '@nodelinq/core';
 import { async$ } from '@nodelinq/async';
-import { and, eq, gt, lt, sql as dsql } from 'drizzle-orm';
+import { queryable } from '@nodelinq/queryable';
+import { toDrizzleQuery, type DrizzleDatabaseLike, type DrizzleOperators } from '@nodelinq/queryable/drizzle';
+import { toKyselyQuery, type KyselyDatabaseLike } from '@nodelinq/queryable/kysely';
+import {
+  and,
+  asc,
+  between,
+  desc,
+  eq,
+  gt,
+  gte,
+  ilike,
+  inArray,
+  isNotNull,
+  isNull,
+  like,
+  lt,
+  lte,
+  ne,
+  not,
+  notInArray,
+  or,
+  sql as dsql,
+} from 'drizzle-orm';
 import { Kysely, PostgresDialect } from 'kysely';
 import type pg from 'pg';
 import Cursor from 'pg-cursor';
@@ -307,6 +330,78 @@ export async function createPgWorkloads(
         return summarizeRows(rows);
       },
     },
+    {
+      name: 'PG W4 / @nodelinq/queryable raw pg (5 cols)',
+      workload: 'W4',
+      async run(): Promise<AggregateSummary> {
+        const plan = queryable<OrderEventRow>('order_events')
+          .where((e) =>
+            e.is_archived.eq(false)
+              .and(e.status.eq('paid'))
+              .and(e.total_cents.gt(MIN_TOTAL))
+              .and(e.risk_score.lt(MAX_RISK)),
+          )
+          .orderBy((e) => e.id)
+          .select((e) => ({
+            id: e.id,
+            country_code: e.country_code,
+            status: e.status,
+            total_cents: e.total_cents,
+            risk_score: e.risk_score,
+          }));
+        const { sql, params } = plan.toSql('postgres');
+        const res = await pool.query<OrderEventLightRow>(sql, params as unknown[]);
+        return summarizeRows(res.rows);
+      },
+    },
+    {
+      name: 'PG W4 / @nodelinq/queryable Kysely adapter (5 cols)',
+      workload: 'W4',
+      async run(): Promise<AggregateSummary> {
+        const plan = queryable<OrderEventRow>('order_events')
+          .where((e) =>
+            e.is_archived.eq(false)
+              .and(e.status.eq('paid'))
+              .and(e.total_cents.gt(MIN_TOTAL))
+              .and(e.risk_score.lt(MAX_RISK)),
+          )
+          .orderBy((e) => e.id)
+          .select((e) => ({
+            id: e.id,
+            country_code: e.country_code,
+            status: e.status,
+            total_cents: e.total_cents,
+            risk_score: e.risk_score,
+          }));
+        const rows = (await toKyselyQuery(kysely as unknown as KyselyDatabaseLike, plan).execute()) as OrderEventLightRow[];
+        return summarizeRows(rows);
+      },
+    },
+    {
+      name: 'PG W4 / @nodelinq/queryable Drizzle adapter (5 cols)',
+      workload: 'W4',
+      async run(): Promise<AggregateSummary> {
+        const dOps: DrizzleOperators = { and, or, not, eq, ne, gt, gte, lt, lte, inArray, notInArray, isNull, isNotNull, like, ilike, between, asc, desc, sql: dsql };
+        const plan = queryable<OrderEventRow>('order_events')
+          .where((e) =>
+            e.is_archived.eq(false)
+              .and(e.status.eq('paid'))
+              .and(e.total_cents.gt(MIN_TOTAL))
+              .and(e.risk_score.lt(MAX_RISK)),
+          )
+          .orderBy((e) => e.id)
+          .select((e) => ({
+            id: e.id,
+            country_code: e.country_code,
+            status: e.status,
+            total_cents: e.total_cents,
+            risk_score: e.risk_score,
+          }));
+        const qb = toDrizzleQuery(drizzle as unknown as DrizzleDatabaseLike, orderEventsPg as unknown as Record<string, unknown>, plan, dOps);
+        const rows = (await (qb as unknown as PromiseLike<OrderEventLightRow[]>));
+        return summarizeRows(rows);
+      },
+    },
 
     // =========================================================================
     // W6: Falsification (blocking orderBy + groupBy: memory vs SQL GROUP BY)
@@ -360,6 +455,24 @@ export async function createPgWorkloads(
           .orderBy('country_code', 'asc')
           .execute();
         return rows.map((r) => ({ country: r.country, count: Number(r.count), topTotalCents: Number(r.topTotalCents) }));
+      },
+    },
+    {
+      name: 'PG W6 / @nodelinq/queryable raw pg GROUP BY + MAX',
+      workload: 'W6',
+      async run(): Promise<readonly GroupedCountrySummary[]> {
+        const plan = queryable<OrderEventRow>('order_events')
+          .where((e) => e.is_archived.eq(false).and(e.status.eq('paid')))
+          .groupBy((e) => [e.country_code])
+          .aggregate((e, agg) => ({
+            country: e.country_code,
+            count: agg.count(),
+            topTotalCents: agg.max(e.total_cents),
+          }))
+          .orderBy((r) => r.country);
+        const { sql, params } = plan.toSql('postgres');
+        const res = await pool.query<{ country: string; count: string | number; topTotalCents: string | number }>(sql, params as unknown[]);
+        return res.rows.map((r) => ({ country: r.country, count: Number(r.count), topTotalCents: Number(r.topTotalCents) }));
       },
     },
   ];

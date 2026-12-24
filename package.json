@@ -1,7 +1,7 @@
 {
   "name": "nodelinq-workspace",
   "private": true,
-  "version": "0.1.2",
+  "version": "0.2.0",
   "description": "Shape-preserving, lazy, zero-dependency LINQ ecosystem for Node.js 24+ (sync, async, multi-core worker_threads, and ESLint/Oxlint rules).",
   "type": "module",
   "license": "MIT",
@@ -22,17 +22,20 @@
   "scripts": {
     "build": "node scripts/build-packages.mjs",
     "pretest": "npm run build",
-    "test": "node --test packages/core/tests/core-and-shapes.test.ts packages/core/tests/bridge-and-numeric.test.ts packages/core/tests/numeric-edges.test.ts packages/eslint-plugin/tests/lossy-integer-conversion.test.ts packages/eslint-plugin/tests/lossy-float-conversion.test.ts packages/async/tests/async.test.ts packages/parallel/tests/parallel.test.ts",
+    "test": "node --test packages/core/tests/core-and-shapes.test.ts packages/core/tests/bridge-and-numeric.test.ts packages/core/tests/numeric-edges.test.ts packages/eslint-plugin/tests/lossy-integer-conversion.test.ts packages/eslint-plugin/tests/lossy-float-conversion.test.ts packages/async/tests/async.test.ts packages/parallel/tests/parallel.test.ts packages/queryable/tests/queryable-sql.test.ts packages/live/tests/live-collection.test.ts packages/live/tests/live-fuzz.test.ts",
     "test:core": "node --test packages/core/tests/core-and-shapes.test.ts packages/core/tests/bridge-and-numeric.test.ts packages/core/tests/numeric-edges.test.ts",
     "test:eslint": "node --test packages/eslint-plugin/tests/lossy-integer-conversion.test.ts packages/eslint-plugin/tests/lossy-float-conversion.test.ts",
     "test:async": "node --test packages/async/tests/async.test.ts",
     "test:parallel": "node --test packages/parallel/tests/parallel.test.ts",
+    "test:queryable": "node --test packages/queryable/tests/queryable-sql.test.ts",
+    "test:live": "node --test packages/live/tests/live-collection.test.ts packages/live/tests/live-fuzz.test.ts",
     "pretypecheck": "npm run build",
-    "typecheck": "tsc -p packages/core/tsconfig.json --noEmit && tsc -p packages/core/tsconfig.type-tests-core.json --noEmit && tsc -p packages/core/tsconfig.type-tests-bridge.json --noEmit && tsc -p packages/core/tsconfig.type-tests-bridge-linq.json --noEmit && tsc -p packages/eslint-plugin/tsconfig.json --noEmit && tsc -p packages/async/tsconfig.json --noEmit && tsc -p packages/parallel/tsconfig.json --noEmit",
+    "typecheck": "tsc -p packages/core/tsconfig.json --noEmit && tsc -p packages/core/tsconfig.type-tests-core.json --noEmit && tsc -p packages/core/tsconfig.type-tests-bridge.json --noEmit && tsc -p packages/core/tsconfig.type-tests-bridge-linq.json --noEmit && tsc -p packages/eslint-plugin/tsconfig.json --noEmit && tsc -p packages/async/tsconfig.json --noEmit && tsc -p packages/parallel/tsconfig.json --noEmit && tsc -p packages/live/tsconfig.json --noEmit && tsc -p packages/queryable/tsconfig.json --noEmit",
     "typecheck:budget": "tsc -p packages/core/tsconfig.type-tests-bridge.json --noEmit --extendedDiagnostics",
     "pack:check": "npm run build && npm pack --dry-run --workspaces --cache .context_cache/npm-cache",
     "pack:verify": "npm run build && node scripts/verify-tarballs.mjs",
-    "bench": "node packages/core/tests/bench.ts"
+    "bench": "node packages/core/tests/bench.ts",
+    "bench:live": "node packages/live/tests/live-bench.ts"
   },
   "devDependencies": {
     "@types/node": "^26.6.12",

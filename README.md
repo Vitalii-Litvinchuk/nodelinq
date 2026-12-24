@@ -16,10 +16,12 @@ Shape-preserving, lazy LINQ ecosystem for **Node.js 24+**, engineered for V8 hid
 
 | Package | Version | Role | Runtime Deps |
 | :--- | :--- | :--- | :--- |
-| [`@nodelinq/core`](./packages/core) | `0.1.2` | Lazy shape-preserving `Seq<T, S>`, `$()`, `asEnumerable()`, `Linq`, opt-in `./bridge` (`.$`) & `./bridge-linq` (`.linq`), `.numeric()` integer policies, `strictFloat` warnings, bundled Agent Skill | `0` |
-| [`@nodelinq/async`](./packages/async) | `0.1.2` | Micro-batched `AsyncSeq<T, S>`, `asyncFromBatches()` for cursor drivers, synchronous `isThenable` fast-path, bounded concurrency, `AbortSignal`, `Symbol.asyncDispose`, `Readable` shape preservation, `./register` & `./bridge` | `@nodelinq/core` |
-| [`@nodelinq/parallel`](./packages/parallel) | `0.1.2` | Multi-core PLINQ on `worker_threads` with zero-copy `SharedArrayBuffer` 2-pass compaction, explicit `env`, lazy `unref()` pool, `./register` | `@nodelinq/core` |
-| [`@nodelinq/eslint-plugin`](./packages/eslint-plugin) | `0.1.2` | ESLint v9+ (Flat Config) & Oxlint JS plugin providing `@nodelinq/lossy-integer-conversion` and `@nodelinq/lossy-float-conversion` (no silent autofix) | `0` |
+| [`@nodelinq/core`](./packages/core) | `0.2.0` | Lazy shape-preserving `Seq<T, S>`, `$()`, `asEnumerable()`, `Linq`, opt-in `./bridge` (`.$`) & `./bridge-linq` (`.linq`), `.numeric()` integer policies, `strictFloat` warnings, bundled Agent Skill | `0` |
+| [`@nodelinq/async`](./packages/async) | `0.2.0` | Micro-batched `AsyncSeq<T, S>`, `asyncFromBatches()` for cursor drivers, synchronous `isThenable` fast-path, bounded concurrency, `AbortSignal`, `Symbol.asyncDispose`, `Readable` shape preservation, `./register` & `./bridge` | `@nodelinq/core` |
+| [`@nodelinq/parallel`](./packages/parallel) | `0.2.0` | Multi-core PLINQ on `worker_threads` with zero-copy `SharedArrayBuffer` 2-pass compaction, explicit `env`, lazy `unref()` pool, `./register` | `@nodelinq/core` |
+| [`@nodelinq/eslint-plugin`](./packages/eslint-plugin) | `0.2.0` | ESLint v9+ (Flat Config) & Oxlint JS plugin providing `@nodelinq/lossy-integer-conversion` and `@nodelinq/lossy-float-conversion` (no silent autofix) | `0` |
+| [`@nodelinq/queryable`](./packages/queryable) | `0.2.0` | Type-safe Column Proxy SQL Pushdown IR (`sqlite` / `postgres`) with zero native deps and structural Kysely / Drizzle adapters | `@nodelinq/core` |
+| [`@nodelinq/live`](./packages/live) | `0.2.0` | Incremental keyed collections and O(log N) B-Tree indexed live LINQ views with delta coalescing, Top-K suppression, `LiveParam`, and `using` disposal | `@nodelinq/core` |
 
 ## Quick Example
 

@@ -12,6 +12,7 @@
     "@faker-js/faker": "10.1.0",
     "@nodelinq/async": "file:../../packages/async",
     "@nodelinq/core": "file:../../packages/core",
+    "@nodelinq/queryable": "file:../../packages/queryable",
     "@snaplet/copycat": "^6.0.0",
     "drizzle-orm": "^0.45.4",
     "kysely": "^0.29.6",

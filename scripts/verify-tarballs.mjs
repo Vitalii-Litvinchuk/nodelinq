@@ -60,7 +60,7 @@ function main() {
       { encoding: 'utf8', shell: process.platform === 'win32' },
     );
     const packs = JSON.parse(rawPack);
-    assert.equal(packs.length, 4, `Expected 4 workspace packages, got ${String(packs.length)}`);
+    assert.equal(packs.length, 6, `Expected 6 workspace packages, got ${String(packs.length)}`);
 
     const tgzPaths = [];
     for (const info of packs) {
@@ -86,6 +86,10 @@ import { $, Linq } from '@nodelinq/core';
 import { async$, asyncFromBatches } from '@nodelinq/async';
 import { parallel$ } from '@nodelinq/parallel';
 import plugin from '@nodelinq/eslint-plugin';
+import { queryable } from '@nodelinq/queryable';
+import { toKyselyQuery } from '@nodelinq/queryable/kysely';
+import { toDrizzleQuery } from '@nodelinq/queryable/drizzle';
+import { createLiveCollection, createLiveParam } from '@nodelinq/live';
 
 // 1. Default imports must not mutate global prototypes
 assert.equal('$' in Array.prototype, false);
@@ -122,6 +126,17 @@ assert.deepEqual(await parallel$([1, 2, 3, 4]).where((x) => x % 2 === 0).toArray
 assert.ok(plugin.rules['lossy-integer-conversion']);
 assert.ok(plugin.rules['lossy-float-conversion']);
 
+// 5b. Queryable & Live smoke checks
+const q = queryable('order_events').where((e) => e.status.eq('paid').and(e.total.gt(100))).take(10);
+assert.equal(q.toSql('postgres').params.length, 3);
+assert.equal(typeof toKyselyQuery, 'function');
+assert.equal(typeof toDrizzleQuery, 'function');
+const col = createLiveCollection((x) => x.id);
+const minP = createLiveParam(1);
+col.setMany([{ id: 1, v: 2 }, { id: 2, v: 0 }]);
+using lv = col.live().withParam('min', minP).where((x, p) => x.v >= p.min).orderByDescending((x) => x.v).take(1).build();
+assert.deepEqual(lv.snapshot().map((x) => x.id), [1]);
+
 // 6. Opt-in bridge & register entry points load cleanly
 await import('@nodelinq/core/bridge');
 await import('@nodelinq/async/register');
@@ -136,6 +151,8 @@ console.log('[PASS] All unpacked entry points and P0/P1 regression checks passed
 import { $, Linq } from '@nodelinq/core';
 import { async$, asyncFromBatches } from '@nodelinq/async';
 import { parallel$ } from '@nodelinq/parallel';
+import { queryable } from '@nodelinq/queryable';
+import { createLiveCollection } from '@nodelinq/live';
 
 const a: number[] = $([1, 2, 3]).where((x) => x > 1).$;
 const b: string = $('a b').where((c) => c !== ' ').$;
@@ -143,7 +160,9 @@ const c: Float32Array = $(new Float32Array([1])).to(Float32Array, { strictFloat:
 const d: number[] = Linq.range(0, 3).$;
 const e = async$([1, 2]).take(1);
 const f = parallel$([1, 2]).where((x) => x > 0);
-void [a, b, c, d, e, f];
+const g = queryable<{ id: number; status: string }>('orders').where((r) => r.status.eq('paid')).toSql('postgres');
+const h = createLiveCollection<{ id: number }, number>((x) => x.id).live().build().snapshot();
+void [a, b, c, d, e, f, g, h];
 `;
     writeFileSync(join(consumerDir, 'consumer.ts'), consumerTs, 'utf8');
     const nodeTypesRoot = resolve(process.cwd(), 'node_modules', '@types');

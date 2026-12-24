@@ -1,0 +1,49 @@
+{
+  "name": "@nodelinq/live",
+  "version": "0.2.0",
+  "description": "Incremental live collections and O(log N) B-Tree indexed LINQ views for Node.js 24+ without deep Proxy magic.",
+  "license": "MIT",
+  "type": "module",
+  "sideEffects": false,
+  "engines": {
+    "node": ">=24.0.0"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/Vitalii-Litvinchuk/nodelinq.git",
+    "directory": "packages/live"
+  },
+  "homepage": "https://github.com/Vitalii-Litvinchuk/nodelinq/tree/main/packages/live#readme",
+  "bugs": {
+    "url": "https://github.com/Vitalii-Litvinchuk/nodelinq/issues"
+  },
+  "dependencies": {
+    "@nodelinq/core": "0.2.0"
+  },
+  "files": [
+    "dist"
+  ],
+  "types": "./dist/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    },
+    "./package.json": "./package.json"
+  },
+  "publishConfig": {
+    "access": "public",
+    "provenance": true
+  },
+  "keywords": [
+    "linq",
+    "live-query",
+    "incremental",
+    "ivm",
+    "btree",
+    "reactive-collection",
+    "nodejs",
+    "typescript",
+    "esm"
+  ]
+}

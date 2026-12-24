@@ -1,6 +1,6 @@
 {
   "name": "@nodelinq/parallel",
-  "version": "0.1.2",
+  "version": "0.2.0",
   "description": "Multi-core PLINQ for Node.js worker_threads with zero-copy SharedArrayBuffer 2-pass compaction, explicit env, and automatic single-thread fallback.",
   "license": "MIT",
   "type": "module",
@@ -17,7 +17,7 @@
     "url": "https://github.com/Vitalii-Litvinchuk/nodelinq/issues"
   },
   "dependencies": {
-    "@nodelinq/core": "0.1.2"
+    "@nodelinq/core": "0.2.0"
   },
   "files": [
     "dist"

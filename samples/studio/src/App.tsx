@@ -4,6 +4,7 @@ import { readHashTab, SHOWCASE_TABS, writeHashTab, type TabId } from './lib/hash
 import { AsyncTab } from './tabs/AsyncTab.tsx';
 import { CoreTab } from './tabs/CoreTab.tsx';
 import { EslintTab } from './tabs/EslintTab.tsx';
+import { GridTab } from './tabs/GridTab.tsx';
 import { LiveTab } from './tabs/LiveTab.tsx';
 import { ParallelTab } from './tabs/ParallelTab.tsx';
 import { QueryableTab } from './tabs/QueryableTab.tsx';
@@ -195,6 +196,9 @@ export function App() {
                 </div>
                 <div class="tab-pane" data-active={activeTab() === 'lint' ? 'true' : 'false'}>
                   <EslintTab />
+                </div>
+                <div class="tab-pane" data-active={activeTab() === 'grid' ? 'true' : 'false'}>
+                  <GridTab orders={ds().orders} />
                 </div>
               </div>
             </>

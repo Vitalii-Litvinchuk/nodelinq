@@ -2,5 +2,28 @@
 ROOT_DIR="$(git rev-parse --show-toplevel)"
 
 node "$ROOT_DIR/scripts/check-workspace-consistency.mjs" || exit 1
+node "$ROOT_DIR/scripts/check-sensitive-invariants.mjs" || exit 1
+
+STAGED=$(git diff --cached --name-only --diff-filter=ACM)
+
+if echo "$STAGED" | grep -qE '^packages/(core|grid|eslint-plugin|live)/'; then
+  npm --prefix "$ROOT_DIR" run build || exit 1
+fi
+
+if echo "$STAGED" | grep -qE '^packages/core/'; then
+  npm --prefix "$ROOT_DIR" run test:core || exit 1
+fi
+
+if echo "$STAGED" | grep -qE '^packages/grid/'; then
+  npm --prefix "$ROOT_DIR" run test:grid || exit 1
+fi
+
+if echo "$STAGED" | grep -qE '^packages/eslint-plugin/'; then
+  npm --prefix "$ROOT_DIR" run test:eslint || exit 1
+fi
+
+if echo "$STAGED" | grep -qE '^packages/live/'; then
+  npm --prefix "$ROOT_DIR" run test:live || exit 1
+fi
 
 exit 0

@@ -60,7 +60,7 @@ function main() {
       { encoding: 'utf8', shell: process.platform === 'win32' },
     );
     const packs = JSON.parse(rawPack);
-    assert.equal(packs.length, 6, `Expected 6 workspace packages, got ${String(packs.length)}`);
+    assert.equal(packs.length, 7, `Expected 7 workspace packages, got ${String(packs.length)}`);
 
     const tgzPaths = [];
     for (const info of packs) {
@@ -90,6 +90,7 @@ import { queryable } from '@nodelinq/queryable';
 import { toKyselyQuery } from '@nodelinq/queryable/kysely';
 import { toDrizzleQuery } from '@nodelinq/queryable/drizzle';
 import { createLiveCollection, createLiveParam } from '@nodelinq/live';
+import { createStagingOverlay, generateKeyBetween, parseClipboardPayload } from '@nodelinq/grid';
 
 // 1. Default imports must not mutate global prototypes
 assert.equal('$' in Array.prototype, false);
@@ -136,6 +137,9 @@ const minP = createLiveParam(1);
 col.setMany([{ id: 1, v: 2 }, { id: 2, v: 0 }]);
 using lv = col.live().withParam('min', minP).where((x, p) => x.v >= p.min).orderByDescending((x) => x.v).take(1).build();
 assert.deepEqual(lv.snapshot().map((x) => x.id), [1]);
+assert.equal(typeof createStagingOverlay, 'function');
+assert.ok(generateKeyBetween('V', 'W') > 'V');
+assert.equal(parseClipboardPayload({ text: 'a\\tb' }).format, 'tsv');
 
 // 6. Opt-in bridge & register entry points load cleanly
 await import('@nodelinq/core/bridge');
@@ -153,6 +157,7 @@ import { async$, asyncFromBatches } from '@nodelinq/async';
 import { parallel$ } from '@nodelinq/parallel';
 import { queryable } from '@nodelinq/queryable';
 import { createLiveCollection } from '@nodelinq/live';
+import { generateKeyBetween, parseClipboardPayload } from '@nodelinq/grid';
 
 const a: number[] = $([1, 2, 3]).where((x) => x > 1).$;
 const b: string = $('a b').where((c) => c !== ' ').$;
@@ -162,7 +167,9 @@ const e = async$([1, 2]).take(1);
 const f = parallel$([1, 2]).where((x) => x > 0);
 const g = queryable<{ id: number; status: string }>('orders').where((r) => r.status.eq('paid')).toSql('postgres');
 const h = createLiveCollection<{ id: number }, number>((x) => x.id).live().build().snapshot();
-void [a, b, c, d, e, f, g, h];
+const i: string = generateKeyBetween('V', 'W');
+const j = parseClipboardPayload({ text: 'hello' }).format;
+void [a, b, c, d, e, f, g, h, i, j];
 `;
     writeFileSync(join(consumerDir, 'consumer.ts'), consumerTs, 'utf8');
     const nodeTypesRoot = resolve(process.cwd(), 'node_modules', '@types');

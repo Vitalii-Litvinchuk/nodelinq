@@ -10,6 +10,7 @@
 - [@nodelinq/eslint-plugin](./packages/eslint-plugin/README.md): ESLint v9+ (Flat Config) and Oxlint JS plugin providing `@nodelinq/lossy-integer-conversion` and `@nodelinq/lossy-float-conversion`.
 - [@nodelinq/queryable](./packages/queryable/README.md): Type-safe Column Proxy SQL Pushdown IR (`sqlite` / `postgres`) with zero native deps and structural Kysely (`./kysely`) / Drizzle (`./drizzle`) adapters preserving `TResult`.
 - [@nodelinq/live](./packages/live/README.md): Incremental keyed collections and O(log N) B-Tree indexed live LINQ views with delta coalescing, Top-K suppression, `LiveParam`, and `using` disposal.
+- [@nodelinq/grid](./packages/grid/README.md): Headless deterministic DI Data Grid kernel with Typestate Read/Write pipelines, Unit-of-Work `StagingOverlay`, base-62 fractional indexing, and smart `Ctrl+V` parsing.
 
 ## Bundled Agent Skill
 

@@ -1,0 +1,66 @@
+{
+  "name": "@nodelinq/grid",
+  "version": "0.2.1",
+  "description": "Deterministic DI Data Grid kernel for @nodelinq/* with Typestate pipelines, Unit-of-Work staging, base-62 fractional indexing, and smart Ctrl+V parsing.",
+  "license": "MIT",
+  "type": "module",
+  "sideEffects": false,
+  "engines": {
+    "node": ">=24.0.0"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/Vitalii-Litvinchuk/nodelinq.git",
+    "directory": "packages/grid"
+  },
+  "homepage": "https://github.com/Vitalii-Litvinchuk/nodelinq/tree/main/packages/grid#readme",
+  "bugs": {
+    "url": "https://github.com/Vitalii-Litvinchuk/nodelinq/issues"
+  },
+  "dependencies": {
+    "@nodelinq/core": "0.2.1"
+  },
+  "peerDependencies": {
+    "@nodelinq/live": "0.2.1"
+  },
+  "peerDependenciesMeta": {
+    "@nodelinq/live": {
+      "optional": true
+    }
+  },
+  "files": [
+    "dist"
+  ],
+  "types": "./dist/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    },
+    "./clipboard": {
+      "types": "./dist/clipboard-parser.d.ts",
+      "default": "./dist/clipboard-parser.js"
+    },
+    "./fractional": {
+      "types": "./dist/fractional-index.d.ts",
+      "default": "./dist/fractional-index.js"
+    },
+    "./package.json": "./package.json"
+  },
+  "publishConfig": {
+    "access": "public",
+    "provenance": true
+  },
+  "keywords": [
+    "linq",
+    "datagrid",
+    "grid",
+    "di",
+    "typestate",
+    "fractional-indexing",
+    "clipboard",
+    "standard-schema",
+    "typescript",
+    "esm"
+  ]
+}

@@ -28,7 +28,15 @@ jobs:
       - run: npm ci --ignore-scripts
       - run: npm run check:workspace
       - run: npm run build
+      - run: npm run check:sensitive
       - run: npm run typecheck
       - run: npm test
       - name: Verify unpacked tarballs as an external consumer
         run: npm run pack:verify
+      - name: Typecheck and build samples/studio
+        env:
+          VITE_BASE: /${{ github.event.repository.name }}/
+        run: |
+          npm --prefix samples/studio ci --ignore-scripts
+          npm --prefix samples/studio run typecheck
+          npm --prefix samples/studio run build

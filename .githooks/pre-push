@@ -8,5 +8,9 @@ if [ -f "$ROOT_DIR/TODO.md" ]; then
 fi
 
 node "$ROOT_DIR/scripts/check-workspace-consistency.mjs" || exit 1
+node "$ROOT_DIR/scripts/check-sensitive-invariants.mjs" || exit 1
+npm --prefix "$ROOT_DIR" run typecheck || exit 1
+npm --prefix "$ROOT_DIR" test || exit 1
+npm --prefix "$ROOT_DIR/samples/studio" run typecheck || exit 1
 
 exit 0

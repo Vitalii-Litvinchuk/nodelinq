@@ -36,7 +36,7 @@ jobs:
         env:
           VITE_BASE: /${{ github.event.repository.name }}/
         run: |
-          npm --prefix samples/studio install --ignore-scripts
+          npm --prefix samples/studio ci --ignore-scripts
           npm --prefix samples/studio run typecheck
           npm --prefix samples/studio run build
       - uses: actions/configure-pages@v5

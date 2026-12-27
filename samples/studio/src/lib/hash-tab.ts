@@ -1,8 +1,8 @@
 /**
- * Minimal hash-based navigation (#catalog..#lint) for clean GitHub Pages routing.
+ * Minimal hash-based navigation (#catalog..#grid) for clean GitHub Pages routing.
  */
 
-export type TabId = 'catalog' | 'orders' | 'sql' | 'live' | 'workers' | 'lint';
+export type TabId = 'catalog' | 'orders' | 'sql' | 'live' | 'workers' | 'lint' | 'grid';
 
 export interface TabMeta {
   readonly id: TabId;
@@ -18,6 +18,7 @@ export const SHOWCASE_TABS: readonly TabMeta[] = [
   { id: 'live', step: 4, label: 'Live', pkg: '@nodelinq/live' },
   { id: 'workers', step: 5, label: 'Workers', pkg: '@nodelinq/parallel' },
   { id: 'lint', step: 6, label: 'Lint', pkg: '@nodelinq/eslint-plugin' },
+  { id: 'grid', step: 7, label: 'Grid', pkg: '@nodelinq/grid' },
 ];
 
 const VALID_IDS = new Set<string>(SHOWCASE_TABS.map((t) => t.id));

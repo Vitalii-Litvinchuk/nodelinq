@@ -81,4 +81,70 @@ export const RULE_MESSAGES = Object.freeze({
   lossyFloat:
     'Narrowing JS numbers to {{target}} may overflow to Infinity or underflow to 0 without changing data automatically. Pass { strictFloat: \'warn\' } to observe or { strictFloat: \'ignore\' } to acknowledge.',
   suggestFloatOption: 'Pass { strictFloat: \'{{mode}}\' } to make float diagnostics explicit.',
+  pipelineStageOrder:
+    'Grid {{direction}} pipeline stage "{{name}}" (rank {{actual}}) breaks canonical ascending order (previous rank {{prev}}).',
+  suggestReorderStages: 'Reorder pipeline stage array into canonical ascending rank order.',
+  mandatoryStageMissing:
+    'Mandatory grid DI stage or token "{{target}}" cannot be null, undefined, or replaced with a degenerate no-op.',
+  brandForgeryForbidden:
+    'Bypassing grid Typestate via "{{brand}}" assertion or @ts-expect-error weakens pipeline guarantees. Pass data through the corresponding DI stage instead.',
+  renderMutationForbidden:
+    'Mutation "{{expr}}" is forbidden inside display-only render callback. Emit a declarative data-grid-action or route through Write pipeline.',
+  suggestImmutableSort: 'Replace .sort() with non-mutating .toSorted().',
+  directStoreBypass:
+    'Direct store mutator "{{method}}()" is forbidden inside UI/grid renderers; route edits through GridWritePipeline.enqueueWrite().',
+  sealedOutputViolated:
+    'ViewModelProjector / executeRead() must return a sealed FrozenGridSnapshot without DOM mutations or mutable array aliases.',
+  unsafeClipboardHtml:
+    'Unsafe HTML sink "{{sink}}" in clipboard parser. Use DOMParser (no script execution) or Element.setHTML() with a fallback.',
+  unwrappedProxyInLinq:
+    'Passing reactive Store/Proxy "{{arg}}" directly into $() / asEnumerable() may cause V8 megamorphic traps and leaked subscriptions.',
+  suggestSnapshotWrap: 'Wrap reactive collection in snapshot({{arg}}) / toRaw({{arg}}) before entering LINQ.',
 });
+
+/** Pipeline brand names protected by `no-brand-forgery`. */
+export const GRID_PIPELINE_BRANDS: ReadonlySet<string> = new Set([
+  'SanitizedBatch',
+  'ValidatedBatch',
+  'StagedBatch',
+  'FrozenGridSnapshot',
+  'WriteReceipt',
+  'SealedWriteResult',
+  'RawMutationBatch',
+]);
+
+/** Canonical builder method ranks for Read and Write pipelines. */
+export const BUILDER_WRITE_METHOD_RANKS: Readonly<Record<string, number>> = Object.freeze({
+  withSanitizer: 20,
+  withValidator: 30,
+  withBatcher: 40,
+  withCommitTransport: 50,
+  withTelemetry: 60,
+});
+
+/** Render callback names guarded by `no-mutation-in-render-callback`. */
+export const RENDER_CALLBACK_REGEX = /^render(Cell|Header|Row|Card|Preview)$/;
+export const RENDER_CALLBACK_TYPES: ReadonlySet<string> = new Set([
+  'CellRenderer',
+  'HeaderRenderer',
+  'RowRenderer',
+  'CardRenderer',
+  'PreviewRenderer',
+]);
+
+/** Array/Map/Set mutator method names blocked on non-local targets inside render callbacks. */
+export const MUTATING_COLLECTION_METHODS: ReadonlySet<string> = new Set([
+  'push',
+  'pop',
+  'shift',
+  'unshift',
+  'splice',
+  'sort',
+  'reverse',
+  'fill',
+  'copyWithin',
+  'set',
+  'add',
+  'delete',
+  'clear',
+]);

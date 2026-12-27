@@ -22,6 +22,7 @@ Shape-preserving, lazy LINQ ecosystem for **Node.js 24+**, engineered for V8 hid
 | [`@nodelinq/eslint-plugin`](./packages/eslint-plugin) | `0.2.1` | ESLint v9+ (Flat Config) & Oxlint JS plugin providing `@nodelinq/lossy-integer-conversion` and `@nodelinq/lossy-float-conversion` (no silent autofix) | `0` |
 | [`@nodelinq/queryable`](./packages/queryable) | `0.2.1` | Type-safe Column Proxy SQL Pushdown IR (`sqlite` / `postgres`) with zero native deps and structural Kysely / Drizzle adapters | `@nodelinq/core` |
 | [`@nodelinq/live`](./packages/live) | `0.2.1` | Incremental keyed collections and O(log N) B-Tree indexed live LINQ views with delta coalescing, Top-K suppression, `LiveParam`, and `using` disposal | `@nodelinq/core` |
+| [`@nodelinq/grid`](./packages/grid) | `0.2.1` | Headless deterministic DI Data Grid kernel with Typestate Read/Write pipelines, Unit-of-Work `StagingOverlay`, base-62 fractional indexing, and smart `Ctrl+V` parsing | `@nodelinq/core` |
 
 ## Quick Example
 

@@ -1,0 +1,429 @@
+/* Adaptive Data Grid — Container Queries, CSS Subgrid Cards, Popover Hint & CSS Anchor Positioning */
+
+.dg-shell {
+  container: datagrid / inline-size;
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-outer);
+  background: var(--surface);
+  padding: 12px;
+}
+
+.dg-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 12px;
+}
+
+.dg-toolbar-meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  font-size: 12px;
+  color: var(--ink-muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.dg-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: var(--surface-sunken);
+  color: var(--ink);
+  font-family: var(--mono);
+  font-size: 11px;
+  font-variant-numeric: tabular-nums;
+}
+
+.dg-badge-accent {
+  background: var(--accent-soft);
+  color: var(--accent);
+}
+
+.dg-badge-warn {
+  background: var(--warn-soft);
+  color: var(--warn);
+}
+
+.dg-badge-danger {
+  background: var(--danger-soft);
+  color: var(--danger);
+}
+
+.dg-btn {
+  min-height: 32px;
+  padding: 4px 10px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-sm);
+  background: var(--surface);
+  color: var(--ink);
+  font-family: var(--sans);
+  font-size: 12px;
+  font-weight: 500;
+  cursor: pointer;
+  transition: background-color 140ms var(--ease), border-color 140ms var(--ease);
+}
+
+.dg-btn:hover:not(:disabled) {
+  background: var(--surface-sunken);
+  border-color: var(--accent);
+}
+
+.dg-btn:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+.dg-btn-primary {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: var(--surface);
+}
+
+.dg-btn-primary:hover:not(:disabled) {
+  filter: brightness(0.94);
+  background: var(--accent);
+}
+
+.dg-btn-danger {
+  border-color: var(--danger);
+  color: var(--danger);
+  background: var(--danger-soft);
+}
+
+.dg-viewport {
+  position: relative;
+  max-height: 460px;
+  overflow: auto;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-inner);
+  background: var(--surface);
+  overscroll-behavior: contain;
+}
+
+/* Sticky Table Header (>= 640px) */
+.dg-table-header {
+  position: sticky;
+  top: 0;
+  z-index: 4;
+  display: grid;
+  grid-template-columns: 36px 76px minmax(160px, 1.3fr) minmax(110px, 0.9fr) 110px 92px 88px 82px;
+  align-items: center;
+  background: var(--surface-sunken);
+  border-bottom: 1px solid var(--line);
+  font-size: 11px;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--ink-muted);
+}
+
+.dg-header-cell {
+  padding: 8px 8px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 4px;
+  user-select: none;
+}
+
+.dg-sort-btn {
+  border: none;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  text-transform: inherit;
+  letter-spacing: inherit;
+  padding: 0;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.dg-virtual-canvas {
+  position: relative;
+  width: 100%;
+}
+
+/* Standard table row (Grid / Inline-Block tracks) */
+.dg-row {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 100%;
+  display: grid;
+  grid-template-columns: 36px 76px minmax(160px, 1.3fr) minmax(110px, 0.9fr) 110px 92px 88px 82px;
+  align-items: stretch;
+  border-bottom: 1px solid var(--line);
+  background: var(--surface);
+  transition: background-color 120ms var(--ease);
+}
+
+.dg-row:hover {
+  background: oklch(0.968 0.01 178 / 0.45);
+}
+
+.dg-row[data-ghost='true'] {
+  background: var(--accent-soft);
+  border-bottom: 1.5px solid var(--accent);
+}
+
+.dg-row[data-dirty='true'] {
+  background: oklch(0.965 0.025 78 / 0.55);
+}
+
+.dg-row[data-deleted='true'] {
+  opacity: 0.58;
+  background: var(--danger-soft);
+  text-decoration: line-through;
+}
+
+.dg-row[data-error='true'] {
+  box-shadow: inset 3px 0 0 var(--danger);
+}
+
+.dg-row[data-dragging='true'] {
+  opacity: 0.4;
+}
+
+.dg-row[data-drop-before='true'] {
+  box-shadow: inset 0 2px 0 var(--accent);
+}
+
+.dg-row[data-drop-after='true'] {
+  box-shadow: inset 0 -2px 0 var(--accent);
+}
+
+.dg-cell {
+  padding: 6px 8px;
+  display: flex;
+  align-items: center;
+  min-width: 0;
+  font-size: 13px;
+  outline: none;
+  border-right: 1px solid oklch(0.92 0.006 85);
+}
+
+.dg-cell:last-child {
+  border-right: none;
+}
+
+.dg-cell:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: -2px;
+}
+
+.dg-cell-num {
+  font-family: var(--mono);
+  font-variant-numeric: tabular-nums;
+}
+
+.dg-cell-label {
+  display: none;
+}
+
+.dg-inline-input,
+.dg-inline-select {
+  width: 100%;
+  min-width: 0;
+  field-sizing: content;
+  min-height: 1.4lh;
+  max-height: 6lh;
+  padding: 3px 6px;
+  border: 1px solid var(--accent);
+  border-radius: 4px;
+  background: var(--surface);
+  color: var(--ink);
+  font-family: inherit;
+  font-size: 13px;
+  line-height: 1.35;
+}
+
+.dg-inline-select-direct {
+  border-color: transparent;
+  background: transparent;
+  cursor: pointer;
+}
+
+.dg-inline-select-direct:hover:not(:disabled),
+.dg-inline-select-direct:focus-visible {
+  border-color: var(--line);
+  background: var(--surface);
+}
+
+.dg-inline-display {
+  width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  cursor: text;
+}
+
+.dg-drag-handle {
+  border: none;
+  background: transparent;
+  color: var(--ink-muted);
+  cursor: grab;
+  padding: 2px 4px;
+  border-radius: 4px;
+  font-family: var(--mono);
+  font-size: 13px;
+  line-height: 1;
+}
+
+.dg-drag-handle:focus-visible {
+  outline: 2px solid var(--accent);
+}
+
+.dg-mini-action {
+  border: 1px solid var(--line);
+  background: var(--surface);
+  color: var(--ink-muted);
+  border-radius: 4px;
+  padding: 2px 6px;
+  font-size: 11px;
+  cursor: pointer;
+}
+
+.dg-mini-action:hover {
+  border-color: var(--accent);
+  color: var(--ink);
+}
+
+.dg-mini-action-danger:hover {
+  border-color: var(--danger);
+  color: var(--danger);
+}
+
+/* Compact Table Mode (640px <= inline-size < 960px): hide secondary/tertiary columns */
+@container datagrid (640px <= inline-size < 960px) {
+  .dg-table-header,
+  .dg-row {
+    grid-template-columns: 34px 72px minmax(140px, 1.3fr) 104px 86px 78px;
+  }
+
+  .dg-col-secondary,
+  .dg-col-tertiary {
+    display: none;
+  }
+}
+
+/* Subgrid Card Mode (< 640px): responsive multi-lane card layout */
+@container datagrid (inline-size < 640px) {
+  .dg-table-header {
+    display: none;
+  }
+
+  .dg-virtual-canvas {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(270px, 100%), 1fr));
+    gap: 10px;
+    padding: 10px;
+  }
+
+  .dg-row {
+    position: static;
+    width: auto;
+    display: grid;
+    grid-template-columns: minmax(90px, auto) 1fr;
+    gap: 4px 10px;
+    padding: 10px 12px;
+    border: 1px solid var(--line);
+    border-radius: var(--radius-inner);
+  }
+
+  .dg-cell {
+    grid-column: 1 / -1;
+    display: grid;
+    grid-template-columns: subgrid;
+    align-items: center;
+    border-right: none;
+    padding: 3px 0;
+  }
+
+  .dg-cell-label {
+    display: inline-block;
+    font-size: 11px;
+    font-weight: 600;
+    color: var(--ink-muted);
+    text-transform: uppercase;
+  }
+}
+
+/* Sticky Floating Action / Staging Pill */
+.dg-staging-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 12px;
+  padding: 8px 12px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-inner);
+  background: var(--surface-sunken);
+  font-size: 12px;
+}
+
+/* Popover Hint + CSS Anchor Positioning + Floating UI fallback */
+.dg-hover-popover {
+  margin: 0;
+  padding: 10px 12px;
+  min-width: 240px;
+  max-width: 320px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-inner);
+  background: var(--surface);
+  color: var(--ink);
+  box-shadow: 0 10px 26px oklch(0.2 0.02 240 / 0.14);
+  font-size: 12px;
+  line-height: 1.45;
+  z-index: 30;
+}
+
+@supports (anchor-name: --a) and (position-anchor: --a) {
+  .dg-hover-popover[data-anchor-active='true'] {
+    position: fixed;
+    position-anchor: var(--grid-preview-anchor);
+    top: anchor(bottom);
+    left: anchor(left);
+    margin-top: 6px;
+    position-try-fallbacks: flip-block, flip-inline;
+  }
+}
+
+.dg-dialog {
+  width: min(820px, calc(100vw - 24px));
+  max-height: min(82vh, 720px);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-outer);
+  background: var(--surface);
+  color: var(--ink);
+  padding: 16px;
+  box-shadow: 0 18px 48px oklch(0.18 0.02 240 / 0.22);
+}
+
+.dg-dialog::backdrop {
+  background: oklch(0.2 0.015 240 / 0.38);
+  backdrop-filter: blur(2px);
+}
+
+.dg-sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border: 0;
+}

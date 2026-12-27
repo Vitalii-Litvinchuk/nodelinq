@@ -40,7 +40,7 @@ jobs:
           npm --prefix samples/studio run typecheck
           npm --prefix samples/studio run build
       - uses: actions/configure-pages@v5
-      - uses: actions/upload-pages-artifact@v3
+      - uses: actions/upload-pages-artifact@v5
         with:
           path: samples/studio/dist
 

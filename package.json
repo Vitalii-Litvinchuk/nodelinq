@@ -1,12 +1,12 @@
 {
   "name": "nodelinq-workspace",
   "private": true,
-  "version": "0.2.1",
-  "description": "Shape-preserving, lazy LINQ ecosystem for Node.js 24+ (sync, async, multi-core worker_threads, SQL pushdown IR, incremental live views, and ESLint/Oxlint rules).",
+  "version": "0.3.0",
+  "description": "Shape-preserving, lazy LINQ ecosystem for Node.js 22+ (sync, async, multi-core worker_threads, SQL query pushdown, incremental live views, and ESLint/Oxlint rules).",
   "type": "module",
   "license": "MIT",
   "engines": {
-    "node": ">=24.0.0"
+    "node": ">=22.0.0"
   },
   "repository": {
     "type": "git",

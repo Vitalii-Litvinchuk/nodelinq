@@ -17,6 +17,8 @@
 Рекурсивний read-only тип даних для display-only шару.
 ### `RawCollection`
 Вихідна колекція з етапу R1 (`SourceAdapter`).
+### `SealedStagingOverlay`
+Безпечний публічний фасад `StagingOverlay` на `SealedGridEngine`/`GridDIContainer` (читання + `undo`/`redo`/`discardAll` без прямих `stage*` мутаторів).
 ### `MergedCollection`
 Колекція після накладання `StagingOverlay` на етапі R2.
 ### `QueriedSequence`

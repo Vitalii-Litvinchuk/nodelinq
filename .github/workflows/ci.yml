@@ -12,6 +12,10 @@ permissions:
 jobs:
   verify:
     runs-on: ubuntu-24.04
+    strategy:
+      fail-fast: false
+      matrix:
+        node: ["22", "24"]
     steps:
       - name: Block if pre-push TODO.md still exists
         run: |
@@ -24,7 +28,7 @@ jobs:
           persist-credentials: false
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
         with:
-          node-version: 24
+          node-version: ${{ matrix.node }}
       - run: npm ci --ignore-scripts
       - run: npm run check:workspace
       - run: npm run build
@@ -34,6 +38,7 @@ jobs:
       - name: Verify unpacked tarballs as an external consumer
         run: npm run pack:verify
       - name: Typecheck and build samples/studio
+        if: matrix.node == '24'
         env:
           VITE_BASE: /${{ github.event.repository.name }}/
         run: |

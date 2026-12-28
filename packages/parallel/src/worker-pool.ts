@@ -1,8 +1,7 @@
 /**
  * Lazy, zero-dependency worker_threads pool Adapter.
- * - Spawns workers lazily on the first parallel execution.
- * - Calls `worker.unref()` and terminates idle workers after `idleTimeoutMs` so
- *   the pool never keeps the Node.js process alive on exit.
+ * - Spawns workers from static ESM module `worker-entry` (no `{ eval: true }`).
+ * - Calls `worker.unref()` and terminates idle workers after `idleTimeoutMs`.
  * - Supports AbortSignal cancellation via shared Int32Array + Atomics.
  */
 
@@ -15,135 +14,11 @@ let idleTimer: ReturnType<typeof setTimeout> | undefined;
 const workers: Worker[] = [];
 const busy = new Set<Worker>();
 
-const WORKER_SCRIPT = `
-const { parentPort } = require('node:worker_threads');
-
-function compileFn(src) {
-  return new Function('return (' + src + ')')();
+/** Resolve static ESM worker entry matching source (`.ts`) or built (`.js`) execution. */
+export function resolveWorkerEntryUrl(): URL {
+  const entry = import.meta.url.endsWith('.ts') ? './worker-entry.ts' : './worker-entry.js';
+  return new URL(entry, import.meta.url);
 }
-
-function buildKernel(stages) {
-  return stages.map(s => ({ kind: s.kind, fn: compileFn(s.fnSource) }));
-}
-
-function checkCancel(cancelView) {
-  if (!cancelView) return false;
-  return Atomics.load(cancelView, 0) !== 0;
-}
-
-parentPort.on('message', (msg) => {
-  try {
-    const cancelView = msg.cancelSab ? new Int32Array(msg.cancelSab) : null;
-    if (msg.type === 'sab-count') {
-      const input = new globalThis[msg.ctorName](msg.inputSab);
-      const kernel = buildKernel(msg.stages);
-      const env = msg.env;
-      let count = 0;
-      for (let i = msg.start; i < msg.end; i++) {
-        if ((i & 1023) === 0 && checkCancel(cancelView)) {
-          parentPort.postMessage({ id: msg.id, cancelled: true });
-          return;
-        }
-        let val = input[i];
-        let keep = true;
-        for (let k = 0; k < kernel.length; k++) {
-          const st = kernel[k];
-          if (st.kind === 'where') {
-            if (!st.fn(val, env)) { keep = false; break; }
-          } else {
-            val = st.fn(val, env);
-          }
-        }
-        if (keep) count++;
-      }
-      parentPort.postMessage({ id: msg.id, count });
-      return;
-    }
-
-    if (msg.type === 'sab-write') {
-      const input = new globalThis[msg.ctorName](msg.inputSab);
-      const output = new globalThis[msg.ctorName](msg.outputSab);
-      const kernel = buildKernel(msg.stages);
-      const env = msg.env;
-      let pos = msg.writeOffset;
-      for (let i = msg.start; i < msg.end; i++) {
-        if ((i & 1023) === 0 && checkCancel(cancelView)) {
-          parentPort.postMessage({ id: msg.id, cancelled: true });
-          return;
-        }
-        let val = input[i];
-        let keep = true;
-        for (let k = 0; k < kernel.length; k++) {
-          const st = kernel[k];
-          if (st.kind === 'where') {
-            if (!st.fn(val, env)) { keep = false; break; }
-          } else {
-            val = st.fn(val, env);
-          }
-        }
-        if (keep) output[pos++] = val;
-      }
-      parentPort.postMessage({ id: msg.id, written: pos - msg.writeOffset });
-      return;
-    }
-
-    if (msg.type === 'chunk') {
-      const kernel = buildKernel(msg.stages);
-      const env = msg.env;
-      const out = [];
-      const items = msg.items;
-      for (let i = 0; i < items.length; i++) {
-        if ((i & 1023) === 0 && checkCancel(cancelView)) {
-          parentPort.postMessage({ id: msg.id, cancelled: true });
-          return;
-        }
-        let val = items[i];
-        let keep = true;
-        for (let k = 0; k < kernel.length; k++) {
-          const st = kernel[k];
-          if (st.kind === 'where') {
-            if (!st.fn(val, env)) { keep = false; break; }
-          } else {
-            val = st.fn(val, env);
-          }
-        }
-        if (keep) out.push(val);
-      }
-      parentPort.postMessage({ id: msg.id, items: out });
-      return;
-    }
-
-    if (msg.type === 'aggregate') {
-      const seedFn = compileFn(msg.seedSource);
-      const updateFn = compileFn(msg.updateSource);
-      const kernel = buildKernel(msg.stages);
-      const env = msg.env;
-      let acc = seedFn();
-      const items = msg.items;
-      for (let i = 0; i < items.length; i++) {
-        if ((i & 1023) === 0 && checkCancel(cancelView)) {
-          parentPort.postMessage({ id: msg.id, cancelled: true });
-          return;
-        }
-        let val = items[i];
-        let keep = true;
-        for (let k = 0; k < kernel.length; k++) {
-          const st = kernel[k];
-          if (st.kind === 'where') {
-            if (!st.fn(val, env)) { keep = false; break; }
-          } else {
-            val = st.fn(val, env);
-          }
-        }
-        if (keep) acc = updateFn(acc, val, env);
-      }
-      parentPort.postMessage({ id: msg.id, acc });
-    }
-  } catch (err) {
-    parentPort.postMessage({ id: msg.id, error: err instanceof Error ? err.message : String(err) });
-  }
-});
-`;
 
 /** Check once whether V8 allows dynamic code generation in this process. */
 export function canGenerateCode(): boolean {
@@ -196,8 +71,9 @@ export async function executeParallelTasks<TRes>(
   }
 
   const maxWorkers = Math.max(1, Math.min(degree || Math.max(1, availableParallelism() - 1), payloads.length));
+  const workerUrl = resolveWorkerEntryUrl();
   while (workers.length < maxWorkers) {
-    const w = new Worker(WORKER_SCRIPT, { eval: true });
+    const w = new Worker(workerUrl);
     w.unref();
     workers.push(w);
   }

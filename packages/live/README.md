@@ -35,3 +35,8 @@ orders.patch('ord-42', { riskScore: 0.97 }); // Updates index in O(log N)
 - **Batch delta coalescing**: `insert + delete → noop`, `insert + update → insert`, `update + update → update`.
 - **Top-K window suppression**: mutating rows outside `[skip, skip + take)` triggers **0** listener calls and preserves the exact `snapshot()` reference.
 - **Deterministic disposal**: implements `[Symbol.dispose]()` (`using view = ...`) and `view.changes(signal)`.
+
+## Verification & Benchmarks
+
+- Verified step-by-step against `@nodelinq/core` full recomputation across 500 randomized insert/patch/delete steps in `packages/live/tests/live-fuzz.test.ts`.
+- Micro-benchmark harness available via `npm run bench:live` (`packages/live/tests/live-bench.ts`).

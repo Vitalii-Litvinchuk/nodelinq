@@ -40,4 +40,10 @@
 ### `isDevRuntime`
 Перевіряє, чи поточне середовище не `production`.
 ### `looksDegenerateNoop`
-Виявляє тривіальні `x => x` заглушки обов’язкових Write-етапів у `seal()`.
+Виявляє тривіальні тотожні заглушки `(b) => b` / `function(x) { return x; }` обов’язкових Write-етапів у `seal()`.
+### `DEGENERATE_STAGES`
+Реєстр `WeakSet` стадій, створених через `define*Stage` із тривіальною тотожною функцією.
+### `isIdentityCallback`
+Перевіряє рядок коду колбека на вироджену тотожність із будь-якою назвою параметра.
+### `createSealedOverlayView`
+Повертає заморожений фасад `SealedStagingOverlay`, що блокує обхід `Sanitizer`/`Validator` у runtime.

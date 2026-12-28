@@ -1,12 +1,12 @@
 {
   "name": "@nodelinq/live",
-  "version": "0.2.1",
-  "description": "Incremental live collections and O(log N) B-Tree indexed LINQ views for Node.js 24+ without deep Proxy magic.",
+  "version": "0.3.0",
+  "description": "Incremental live collections and O(log N) B-Tree indexed LINQ views for Node.js 22+ without deep Proxy magic.",
   "license": "MIT",
   "type": "module",
   "sideEffects": false,
   "engines": {
-    "node": ">=24.0.0"
+    "node": ">=22.0.0"
   },
   "repository": {
     "type": "git",
@@ -18,7 +18,7 @@
     "url": "https://github.com/Vitalii-Litvinchuk/nodelinq/issues"
   },
   "dependencies": {
-    "@nodelinq/core": "0.2.1"
+    "@nodelinq/core": "0.3.0"
   },
   "files": [
     "dist"

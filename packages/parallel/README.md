@@ -5,7 +5,7 @@
 [![install size](https://packagephobia.com/badge?p=@nodelinq/parallel)](https://packagephobia.com/result?p=@nodelinq/parallel)
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue?style=flat-square)](https://github.com/Vitalii-Litvinchuk/nodelinq/blob/main/LICENSE)
 
-Multi-core PLINQ for Node.js `worker_threads` with zero-copy `SharedArrayBuffer` 2-pass compaction, explicit `env`, `AbortSignal`, and automatic single-threaded fallback. Built on [`@nodelinq/core`](https://www.npmjs.com/package/@nodelinq/core).
+Multi-core `where` / `select` / `aggregate` pipelines on Node.js `worker_threads` using static ESM worker files (zero `eval: true`), `SharedArrayBuffer` 2-pass compaction for TypedArrays, explicit `env`, and CSP-safe static module stages. Built on [`@nodelinq/core`](https://www.npmjs.com/package/@nodelinq/core).
 
 ## Usage
 
@@ -22,7 +22,20 @@ const scored = await parallel$(metrics, {
   .select((x, env) => Math.log1p(x * env.weight)).$;
 ```
 
-- **Explicit `env`**: worker functions run in isolated V8 heaps and cannot capture outer closures.
-- **Zero-copy `SharedArrayBuffer`**: numeric `TypedArray` pipelines execute 2-pass `count-then-write` compaction with no per-element `Atomics.add` contention.
-- **Lazy `unref()` pool**: workers start only when needed, unref immediately, and terminate after idle timeout so the process exits cleanly.
-- **Safe fallback**: arrays below `minElementsThreshold` (default `10_000`) or Node runs with `--disallow-code-generation-from-strings` fall back sequentially (or throw with `fallbackMode: 'throw'`).
+### CSP-Safe Worker Execution (Zero `new Function`)
+
+In environments with `--disallow-code-generation-from-strings`, import pure functions from a static ESM module so workers never invoke `new Function()`:
+
+```ts
+const opsUrl = new URL('./worker-ops.js', import.meta.url);
+const out = await parallel$(bigFloatArray, { env: { min: 10, scale: 2 } })
+  .whereModule(opsUrl, 'aboveMin')
+  .selectModule(opsUrl, 'scaleValue').$;
+```
+
+## Notes & Scope
+
+- **Supported parallel operators**: `where`, `select`, `aggregate` (plus `whereModule`, `selectModule`, `aggregateModule`). Full relational operators (`join`, `groupBy`) stay in `@nodelinq/core` / SQL.
+- **Explicit `env` semantics**: worker callbacks cannot capture outer closures (checked consistently on both small and large inputs).
+- **`SharedArrayBuffer` compaction**: numeric `TypedArray` pipelines execute 2-pass `count-then-write` compaction with `byteOffset`/`length` slice safety for `.subarray()` and explicit `.numeric(...)` policy enforcement.
+- **Conservative threshold (`50_000`)**: arrays below `minElementsThreshold` run sequentially on the main thread to avoid worker IPC overhead on small inputs.

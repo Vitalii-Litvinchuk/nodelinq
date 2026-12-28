@@ -38,3 +38,7 @@ const { sql, params } = plan.toSql('postgres');
 - Strict identifier allowlist (`/^[A-Za-z_][A-Za-z0-9_]*$/`) on table names, column names, and aliases.
 - `col.eq(null)` / `col.neq(null)` compile to `IS NULL` / `IS NOT NULL`; empty `in([])` / `notIn([])` compile to `1 = 0` / `1 = 1`.
 - Drizzle adapter combines all filters into a single `.where(and(...))` call so `.$dynamic()` never silently overwrites predicates.
+
+## Benchmarks
+
+- End-to-end SQL pushdown latency, throughput, and V8 `HeapProfiler` allocation comparisons against raw drivers, Kysely, and Drizzle ORM across `node:sqlite` and PostgreSQL 17 are documented in [`samples/orms/RESULTS.md`](https://github.com/Vitalii-Litvinchuk/nodelinq/blob/main/samples/orms/RESULTS.md).

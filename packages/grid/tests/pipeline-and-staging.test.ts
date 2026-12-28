@@ -9,6 +9,9 @@ import {
   createLiveSourceAdapter,
   createReadOnlyContextTrap,
   createStagingOverlay,
+  defineBatchStagingStage,
+  defineSanitizerStage,
+  defineValidatorStage,
   generateKeyBetween,
   generateNKeysBetween,
   GridRenderMutationError,
@@ -171,11 +174,14 @@ describe('@nodelinq/grid — DI Pipeline Kernel, seal() & DEV traps', () => {
           m.kind === 'cell' && typeof m.nextValue === 'string' ? { ...m, nextValue: m.nextValue.trim() } : m,
         ) as unknown as SanitizedBatch<OrderRow>,
     };
-    const validator: ValidatorStage<OrderRow> = {
-      __stageRank: WriteStageRank.Validator,
-      name: 'nonneg-validator',
-      execute: (batch) => batch as unknown as ValidatedBatch<OrderRow>,
-    };
+    const validator = defineValidatorStage<OrderRow>('nonneg-validator', (batch) => {
+      for (const m of batch) {
+        if (m.kind === 'cell' && m.columnId === 'total' && Number(m.nextValue) < 0) {
+          throw new RangeError('total must be >= 0');
+        }
+      }
+      return batch;
+    });
     const batcher: BatchStagingStage<OrderRow> = {
       __stageRank: WriteStageRank.BatchStaging,
       name: 'overlay-batcher',
@@ -238,5 +244,55 @@ describe('@nodelinq/grid — DI Pipeline Kernel, seal() & DEV traps', () => {
     assert.throws(() => {
       (trapped.row as { status: string }).status = 'hacked';
     }, GridRenderMutationError);
+  });
+
+  it('rejects wrapped or renamed identity stubs and seals engine.overlay from direct stage* mutation', () => {
+    const wrappedNoopSanitizer = defineSanitizerStage<OrderRow>('noop', (batch) => batch);
+    const noopValidator: ValidatorStage<OrderRow> = {
+      __stageRank: WriteStageRank.Validator,
+      name: 'noop-validator',
+      execute: (items) => items as unknown as ValidatedBatch<OrderRow>,
+    };
+    const realSanitizer = defineSanitizerStage<OrderRow>('real-s', (batch) => batch.slice());
+    const realValidator = defineValidatorStage<OrderRow>('real-v', (batch) => batch.filter(() => true));
+    const overlay = createStagingOverlay<OrderRow>();
+    const realBatcher = defineBatchStagingStage<OrderRow>('real-b', (batch) => {
+      for (const m of batch) {
+        if (m.kind === 'cell') overlay.stageCell(m.rowId, m.columnId, null, m.nextValue);
+      }
+      return { applied: batch.length, summary: overlay.getSummary() };
+    });
+
+    assert.throws(
+      () =>
+        sealGridStages(
+          [{ __stageRank: ReadStageRank.Source, name: 's', execute: (x) => x }],
+          [wrappedNoopSanitizer, realValidator, realBatcher],
+        ),
+      PipelineInvariantError,
+    );
+
+    assert.throws(
+      () =>
+        sealGridStages(
+          [{ __stageRank: ReadStageRank.Source, name: 's', execute: (x) => x }],
+          [realSanitizer, noopValidator, realBatcher],
+        ),
+      PipelineInvariantError,
+    );
+
+    const engine = createGridPipelineBuilder<OrderRow>(overlay)
+      .withSource(createCoreSourceAdapter(() => [{ id: 1, status: 'paid', total: 100 }]))
+      .withSanitizer(realSanitizer)
+      .withValidator(realValidator)
+      .withBatcher(realBatcher)
+      .build();
+
+    assert.equal('stageCell' in engine.overlay, false);
+    assert.equal('stageCreate' in engine.overlay, false);
+    assert.equal('stageDelete' in engine.overlay, false);
+    assert.equal(typeof engine.overlay.undo, 'function');
+    assert.equal(typeof engine.overlay.getSummary, 'function');
+    engine.dispose();
   });
 });

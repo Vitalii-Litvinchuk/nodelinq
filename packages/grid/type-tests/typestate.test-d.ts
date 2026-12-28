@@ -55,4 +55,7 @@ createGridPipelineBuilder<Row>().withSource(source).withSanitizer(sanitizer).bui
 // @ts-expect-error DeepReadonly CellRenderContext forbids mutating row fields
 const checkCtx = (ctx: CellRenderContext<Row, string>) => { ctx.row.name = 'mutated'; };
 void checkCtx;
+
+// @ts-expect-error Sealed engine.overlay forbids direct stageCell mutations bypassing Sanitizer/Validator
+engine.overlay.stageCell(1, 'name', 'A', 'B');
 void ReadStageRank;

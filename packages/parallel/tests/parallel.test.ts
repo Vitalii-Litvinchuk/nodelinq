@@ -108,4 +108,90 @@ describe('@nodelinq/parallel', () => {
     assert.ok(setOut instanceof Set);
     assert.deepEqual([...setOut], [1, 0]);
   });
+
+  it('rejects captured outer closures consistently even below threshold', async () => {
+    const threshold = 5;
+    await assert.rejects(
+      () => parallel$([1, 4, 8, 12], { minElementsThreshold: 50_000 }).where((x) => x > threshold).$,
+      ParallelSerializationError,
+    );
+  });
+
+  it('preserves byteOffset and length on SharedArrayBuffer subarray() views across workers', async () => {
+    const sab = new SharedArrayBuffer(2000 * Float64Array.BYTES_PER_ELEMENT);
+    const full = new Float64Array(sab);
+    for (let i = 0; i < full.length; i++) {
+      full[i] = i;
+    }
+    const slice = full.subarray(500, 1500);
+    const out = await parallel$(slice, {
+      degreeOfParallelism: 2,
+      minElementsThreshold: 100,
+    })
+      .where((x) => x % 2 === 0)
+      .select((x) => x + 1).$;
+
+    assert.ok(out instanceof Float64Array);
+    assert.equal(out.length, 500);
+    assert.equal(out[0], 501);
+    assert.equal(out[out.length - 1], 1499);
+  });
+
+  it('enforces NumericPolicy in SharedArrayBuffer worker compaction', async () => {
+    const src = new Int32Array(1200);
+    for (let i = 0; i < src.length; i++) {
+      src[i] = i + 1;
+    }
+    const rounded = await parallel$(src, {
+      degreeOfParallelism: 2,
+      minElementsThreshold: 100,
+    })
+      .select((x) => x * 1.5)
+      .numeric('round').$;
+    assert.ok(rounded instanceof Int32Array);
+    assert.equal(rounded[0], 2);
+    assert.equal(rounded[1], 3);
+
+    await assert.rejects(
+      () =>
+        parallel$(src, {
+          degreeOfParallelism: 2,
+          minElementsThreshold: 100,
+        })
+          .select((x) => x * 1.5)
+          .numeric('throw').$,
+      /Lossy conversion/,
+    );
+  });
+
+  it('executes CSP-safe static ESM module stages without eval() or new Function()', async () => {
+    const modUrl = new URL('./worker-ops.mjs', import.meta.url);
+    const src = new Float64Array(1500);
+    for (let i = 0; i < src.length; i++) {
+      src[i] = i;
+    }
+    const out = await parallel$(src, {
+      degreeOfParallelism: 2,
+      minElementsThreshold: 100,
+      env: { divisor: 3, factor: 2 },
+    })
+      .whereModule(modUrl, 'isEvenDivisible')
+      .selectModule(modUrl, 'scaleByFactor').$;
+
+    assert.ok(out instanceof Float64Array);
+    assert.equal(out.length, 500);
+    assert.equal(out[1], 6);
+
+    const agg = await parallel$(Array.from({ length: 1200 }, (_, i) => i + 1), {
+      degreeOfParallelism: 2,
+      minElementsThreshold: 100,
+      env: { divisor: 2, mult: 3 },
+    })
+      .whereModule(modUrl, 'isEvenDivisible')
+      .aggregateModule<number>(modUrl, 'seedZero', 'addScaled', (a, b) => a + b);
+    const expected = Array.from({ length: 1200 }, (_, i) => i + 1)
+      .filter((x) => x % 2 === 0)
+      .reduce((s, x) => s + x * 3, 0);
+    assert.equal(agg, expected);
+  });
 });

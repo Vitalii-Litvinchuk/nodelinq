@@ -4,6 +4,6 @@
 
 ## Символи
 ### `PARALLEL_CONFIG`
-Дефолти пулу (`minElementsThreshold: 10_000`, `idleTimeoutMs: 30_000`, `chunkSize: 4096`, код попередження `NODELINQ_PARALLEL_FALLBACK`).
+Дефолти пулу (`defaultMinElementsThreshold: 50_000`, `defaultIdleTimeoutMs: 30_000`, `defaultChunkSize: 4096`, `warningCodeFallback: 'NODELINQ_PARALLEL_FALLBACK'`).
 ### `PARALLEL_MESSAGES`
-Каталог англомовних повідомлень для помилок серіалізації та фолбеку.
+Каталог англомовних повідомлень про помилки серіалізації, CSP-імпорту модулів та фолбек.

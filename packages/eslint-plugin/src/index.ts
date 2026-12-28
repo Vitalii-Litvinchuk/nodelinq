@@ -21,7 +21,7 @@ import { lossyIntegerConversionRule } from './lossy-integer-conversion.ts';
 export const plugin = {
   meta: {
     name: '@nodelinq/eslint-plugin',
-    version: '0.2.1',
+    version: '0.3.0',
   },
   rules: {
     'lossy-integer-conversion': lossyIntegerConversionRule,

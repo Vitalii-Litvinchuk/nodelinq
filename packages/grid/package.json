@@ -1,12 +1,12 @@
 {
   "name": "@nodelinq/grid",
-  "version": "0.2.1",
-  "description": "Deterministic DI Data Grid kernel for @nodelinq/* with Typestate pipelines, Unit-of-Work staging, base-62 fractional indexing, and smart Ctrl+V parsing.",
+  "version": "0.3.0",
+  "description": "Headless data grid state, staging overlay, base-62 fractional indexing, and smart Ctrl+V clipboard parser for @nodelinq/*.",
   "license": "MIT",
   "type": "module",
   "sideEffects": false,
   "engines": {
-    "node": ">=24.0.0"
+    "node": ">=22.0.0"
   },
   "repository": {
     "type": "git",
@@ -18,10 +18,10 @@
     "url": "https://github.com/Vitalii-Litvinchuk/nodelinq/issues"
   },
   "dependencies": {
-    "@nodelinq/core": "0.2.1"
+    "@nodelinq/core": "0.3.0"
   },
   "peerDependencies": {
-    "@nodelinq/live": "0.2.1"
+    "@nodelinq/live": "0.3.0"
   },
   "peerDependenciesMeta": {
     "@nodelinq/live": {

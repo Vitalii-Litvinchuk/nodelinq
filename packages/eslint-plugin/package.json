@@ -1,12 +1,12 @@
 {
   "name": "@nodelinq/eslint-plugin",
-  "version": "0.2.1",
-  "description": "ESLint v9+ and Oxlint JS plugin warning on lossy integer conversions in @nodelinq pipelines.",
+  "version": "0.3.0",
+  "description": "ESLint v9+ and Oxlint JS plugin for @nodelinq numeric conversion safety and Grid pipeline/render rules.",
   "license": "MIT",
   "type": "module",
   "sideEffects": false,
   "engines": {
-    "node": ">=24.0.0"
+    "node": ">=22.0.0"
   },
   "repository": {
     "type": "git",

@@ -1,8 +1,10 @@
 /**
- * Multi-core ParallelSeq implementation backed by Node.js worker_threads:
- * - Zero-copy SharedArrayBuffer 2-pass compaction (`count-then-write`) for TypedArrays & Buffer.
+ * Multi-core ParallelSeq implementation backed by static ESM worker_threads:
+ * - Zero-copy SharedArrayBuffer 2-pass compaction (`count-then-write`) for TypedArrays & Buffer,
+ *   preserving `byteOffset` / `length` on `subarray()` slices and enforcing `NumericPolicy`.
  * - Range or Chunk postMessage execution for general arrays/iterables.
- * - Automatic single-thread fallback below `minElementsThreshold` or when code generation is disabled.
+ * - CSP-safe static module stages (`whereModule` / `selectModule` / `aggregateModule`) with zero `new Function()`.
+ * - Isolated fallback compilation so captured outer closures fail consistently on any input size.
  */
 
 import { availableParallelism } from 'node:os';
@@ -31,7 +33,7 @@ import {
 
 let warnedFallback = false;
 
-/** Error raised when a callback cannot be serialized for worker_threads. */
+/** Error raised when a callback cannot be serialized or captures an outer closure. */
 export class ParallelSerializationError extends TypeError {
   readonly code = 'NODELINQ_PARALLEL_SERIALIZATION';
 }
@@ -86,7 +88,7 @@ class NodeParallelSequence<
 > implements ParallelSeq<T, S, TEnv> {
   private readonly source: unknown;
   private readonly stages: readonly ParallelStage[];
-  private readonly rawFns: readonly { readonly kind: 'where' | 'select'; readonly fn: Function }[];
+  private readonly rawFns: readonly { readonly kind: 'where' | 'select'; readonly fn?: Function }[];
   private readonly degree: number;
   private readonly partitioning: ParallelPartitioning;
   private readonly preserveOrder: 'ordered' | 'unordered';
@@ -107,7 +109,7 @@ class NodeParallelSequence<
     signal: AbortSignal | undefined,
     fallbackMode: ParallelFallbackMode,
     numericPolicy: NumericPolicyValue,
-    rawFns: readonly { readonly kind: 'where' | 'select'; readonly fn: Function }[] = [],
+    rawFns: readonly { readonly kind: 'where' | 'select'; readonly fn?: Function }[] = [],
   ) {
     this.source = source;
     this.stages = stages;
@@ -125,7 +127,7 @@ class NodeParallelSequence<
   private clone<R = T, NextEnv extends Record<string, unknown> = TEnv>(
     overrides: Partial<{
       stages: readonly ParallelStage[];
-      rawFns: readonly { readonly kind: 'where' | 'select'; readonly fn: Function }[];
+      rawFns: readonly { readonly kind: 'where' | 'select'; readonly fn?: Function }[];
       degree: number;
       env: NextEnv;
       preserveOrder: 'ordered' | 'unordered';
@@ -183,13 +185,28 @@ class NodeParallelSequence<
     });
   }
 
+  whereModule(moduleUrl: string | URL, exportName: string = 'default'): ParallelSeq<T, S, TEnv> {
+    const href = toModuleHref(moduleUrl);
+    return this.clone({
+      stages: [...this.stages, { kind: 'where', moduleUrl: href, exportName }],
+      rawFns: [...this.rawFns, { kind: 'where' }],
+    });
+  }
+
+  selectModule<R>(moduleUrl: string | URL, exportName: string = 'default'): ParallelSeq<R, S, TEnv> {
+    const href = toModuleHref(moduleUrl);
+    return this.clone<R>({
+      stages: [...this.stages, { kind: 'select', moduleUrl: href, exportName }],
+      rawFns: [...this.rawFns, { kind: 'select' }],
+    });
+  }
+
   get $(): Promise<Lower<S, T>> {
     return this.executeAndLower();
   }
 
   async toArray(): Promise<T[]> {
-    const lowered = await this.executeRawItems();
-    return lowered;
+    return this.executeRawItems();
   }
 
   async aggregate<TAcc>(
@@ -199,18 +216,33 @@ class NodeParallelSequence<
   ): Promise<TAcc> {
     this.signal?.throwIfAborted();
     const items = materializeSourceArray(this.source);
-    if (this.shouldRunSequentially(items.length)) {
-      let acc = seedFactory();
-      for (let i = 0; i < items.length; i++) {
-        const res = runLocalStages(items[i], this.rawFns, this.env);
-        if (res.keep) {
-          acc = localUpdate(acc, res.value as T, this.env);
-        }
-      }
-      return acc;
-    }
     const seedSource = safeValidate(seedFactory);
     const updateSource = safeValidate(localUpdate);
+
+    if (this.shouldRunSequentially(items.length, true)) {
+      const compiledStages = await resolveLocalStages(this.stages, this.rawFns);
+      const codeGen = canGenerateCode();
+      const isoSeed = codeGen ? (new Function(`return (${seedSource})`)() as () => TAcc) : seedFactory;
+      const isoUpdate = codeGen
+        ? (new Function(`return (${updateSource})`)() as (acc: TAcc, item: T, env: Readonly<TEnv>) => TAcc)
+        : localUpdate;
+      try {
+        let acc = isoSeed();
+        for (let i = 0; i < items.length; i++) {
+          const res = runLocalStages(items[i], compiledStages, this.env);
+          if (res.keep) {
+            acc = isoUpdate(acc, res.value as T, this.env);
+          }
+        }
+        return acc;
+      } catch (err) {
+        if (err instanceof ReferenceError) {
+          throw new ParallelSerializationError(PARALLEL_MESSAGES.workerExecutionError(err.message));
+        }
+        throw err;
+      }
+    }
+
     const chunks = splitChunks(items, this.degree, this.partitioning);
     const payloads = chunks.map((chunk) => ({
       type: 'aggregate',
@@ -228,11 +260,71 @@ class NodeParallelSequence<
     return acc;
   }
 
-  private shouldRunSequentially(length: number): boolean {
-    if (this.degree <= 1 || length < this.minThreshold) {
-      return true;
+  async aggregateModule<TAcc>(
+    moduleUrl: string | URL,
+    seedExport: string,
+    updateExport: string,
+    combine: (left: TAcc, right: TAcc) => TAcc,
+  ): Promise<TAcc> {
+    this.signal?.throwIfAborted();
+    const href = toModuleHref(moduleUrl);
+    const items = materializeSourceArray(this.source);
+
+    if (this.shouldRunSequentially(items.length, false)) {
+      const mod = (await import(href)) as Record<string, unknown>;
+      const seedFn = mod[seedExport];
+      const updateFn = mod[updateExport];
+      if (typeof seedFn !== 'function') {
+        throw new TypeError(PARALLEL_MESSAGES.invalidModuleExport(href, seedExport));
+      }
+      if (typeof updateFn !== 'function') {
+        throw new TypeError(PARALLEL_MESSAGES.invalidModuleExport(href, updateExport));
+      }
+      const compiledStages = await resolveLocalStages(this.stages, this.rawFns);
+      let acc = (seedFn as () => TAcc)();
+      for (let i = 0; i < items.length; i++) {
+        const res = runLocalStages(items[i], compiledStages, this.env);
+        if (res.keep) {
+          acc = (updateFn as (acc: TAcc, item: T, env: Readonly<TEnv>) => TAcc)(acc, res.value as T, this.env);
+        }
+      }
+      return acc;
     }
-    if (!canGenerateCode()) {
+
+    const chunks = splitChunks(items, this.degree, this.partitioning);
+    const payloads = chunks.map((chunk) => ({
+      type: 'aggregate',
+      items: chunk,
+      stages: this.stages,
+      env: this.env,
+      seedModuleUrl: href,
+      seedExportName: seedExport,
+      updateModuleUrl: href,
+      updateExportName: updateExport,
+    }));
+    const replies = await executeParallelTasks<{ acc: TAcc }>(payloads, this.degree, this.signal);
+    const mod = (await import(href)) as Record<string, unknown>;
+    const seedFn = mod[seedExport] as (() => TAcc) | undefined;
+    if (typeof seedFn !== 'function') {
+      throw new TypeError(PARALLEL_MESSAGES.invalidModuleExport(href, seedExport));
+    }
+    let acc = seedFn();
+    for (let i = 0; i < replies.length; i++) {
+      acc = combine(acc, replies[i]!.acc);
+    }
+    return acc;
+  }
+
+  private usesStringStages(): boolean {
+    for (let i = 0; i < this.stages.length; i++) {
+      if ('fnSource' in this.stages[i]!) return true;
+    }
+    return false;
+  }
+
+  private shouldRunSequentially(length: number, forceStringCheck: boolean = false): boolean {
+    const needsCodeGen = forceStringCheck || this.usesStringStages();
+    if (needsCodeGen && !canGenerateCode()) {
       if (this.fallbackMode === 'throw') {
         throw new ParallelUnavailableError(PARALLEL_MESSAGES.codeGenUnavailableThrow);
       }
@@ -242,6 +334,9 @@ class NodeParallelSequence<
           code: PARALLEL_CONFIG.warningCodeFallback,
         });
       }
+      return true;
+    }
+    if (this.degree <= 1 || length < this.minThreshold) {
       return true;
     }
     return false;
@@ -257,9 +352,12 @@ class NodeParallelSequence<
       !(this.source instanceof BigUint64Array);
 
     if (isTyped) {
-      const view = this.source as ArrayBufferView & { readonly length: number; readonly constructor: new (len: number) => ArrayBufferView & { [index: number]: number } };
+      const view = this.source as ArrayBufferView & {
+        readonly length: number;
+        readonly constructor: new (len: number) => ArrayBufferView & { [index: number]: number };
+      };
       if (!this.shouldRunSequentially(view.length)) {
-        return await this.executeSharedTyped(view) as unknown as Lower<S, T>;
+        return (await this.executeSharedTyped(view)) as unknown as Lower<S, T>;
       }
     }
 
@@ -268,19 +366,22 @@ class NodeParallelSequence<
     return lowerItemsByShape(items, lifted.shape, this.numericPolicy) as unknown as Lower<S, T>;
   }
 
-  /** Two-pass zero-copy compaction over SharedArrayBuffer (`count-then-write`). */
+  /**
+   * Two-pass compaction over SharedArrayBuffer (`count-then-write`), preserving slice
+   * `byteOffset` and `length` on `subarray()` views and applying `NumericPolicy`.
+   */
   private async executeSharedTyped(
     view: ArrayBufferView & { readonly length: number; readonly BYTES_PER_ELEMENT?: number; readonly constructor: { readonly name: string } },
   ): Promise<ArrayBufferView> {
     const ctorName = view.constructor.name;
     const Ctor = view.constructor as unknown as new (sab: SharedArrayBuffer) => ArrayBufferView & {
-      readonly BYTES_PER_ELEMENT: number;
-      set(src: ArrayBufferView): void;
       slice(): ArrayBufferView;
     };
     const byteLength = view.byteLength;
-    const inputSab = view.buffer instanceof SharedArrayBuffer ? view.buffer : new SharedArrayBuffer(byteLength);
-    if (!(view.buffer instanceof SharedArrayBuffer)) {
+    const alreadyShared = view.buffer instanceof SharedArrayBuffer;
+    const inputSab = alreadyShared ? view.buffer : new SharedArrayBuffer(byteLength);
+    const inputByteOffset = alreadyShared ? view.byteOffset : 0;
+    if (!alreadyShared) {
       new Uint8Array(inputSab).set(new Uint8Array(view.buffer, view.byteOffset, byteLength));
     }
 
@@ -291,11 +392,12 @@ class NodeParallelSequence<
       ranges.push({ start: s, end: Math.min(view.length, s + sliceSize) });
     }
 
-    // Pass 1: count matches per range in parallel.
     const countPayloads = ranges.map((r) => ({
       type: 'sab-count',
       ctorName,
       inputSab,
+      inputByteOffset,
+      inputLength: view.length,
       start: r.start,
       end: r.end,
       stages: this.stages,
@@ -303,7 +405,6 @@ class NodeParallelSequence<
     }));
     const counts = await executeParallelTasks<{ count: number }>(countPayloads, this.degree, this.signal);
 
-    // Prefix sums on main thread -> zero Atomics.add contention per element.
     const offsets: number[] = [];
     let total = 0;
     for (let i = 0; i < counts.length; i++) {
@@ -314,15 +415,17 @@ class NodeParallelSequence<
     const bytesPerElem = (view as unknown as { readonly BYTES_PER_ELEMENT: number }).BYTES_PER_ELEMENT;
     const outputSab = new SharedArrayBuffer(total * bytesPerElem);
 
-    // Pass 2: write exact disjoint slices into output SharedArrayBuffer.
     const writePayloads = ranges.map((r, i) => ({
       type: 'sab-write',
       ctorName,
       inputSab,
       outputSab,
+      inputByteOffset,
+      inputLength: view.length,
       start: r.start,
       end: r.end,
       writeOffset: offsets[i]!,
+      numericPolicy: this.numericPolicy,
       stages: this.stages,
       env: this.env,
     }));
@@ -334,15 +437,24 @@ class NodeParallelSequence<
   private async executeRawItems(): Promise<T[]> {
     const items = materializeSourceArray(this.source);
     if (this.shouldRunSequentially(items.length)) {
+      const compiledStages = await resolveLocalStages(this.stages, this.rawFns);
       const out: T[] = [];
-      for (let i = 0; i < items.length; i++) {
-        const res = runLocalStages(items[i], this.rawFns, this.env);
-        if (res.keep) {
-          out.push(res.value as T);
+      try {
+        for (let i = 0; i < items.length; i++) {
+          const res = runLocalStages(items[i], compiledStages, this.env);
+          if (res.keep) {
+            out.push(res.value as T);
+          }
         }
+      } catch (err) {
+        if (err instanceof ReferenceError) {
+          throw new ParallelSerializationError(PARALLEL_MESSAGES.workerExecutionError(err.message));
+        }
+        throw err;
       }
       return out;
     }
+
     const chunks = splitChunks(items, this.degree, this.partitioning);
     const payloads = chunks.map((chunk) => ({
       type: 'chunk',
@@ -370,6 +482,38 @@ function safeValidate(fn: Function): string {
   }
 }
 
+function toModuleHref(moduleUrl: string | URL): string {
+  return moduleUrl instanceof URL ? moduleUrl.href : String(moduleUrl);
+}
+
+async function resolveLocalStages(
+  stages: readonly ParallelStage[],
+  rawFns: readonly { readonly kind: 'where' | 'select'; readonly fn?: Function }[],
+): Promise<readonly CompiledLocalStage[]> {
+  const codeGen = canGenerateCode();
+  const out: CompiledLocalStage[] = [];
+  for (let i = 0; i < stages.length; i++) {
+    const st = stages[i]!;
+    if ('moduleUrl' in st) {
+      const mod = (await import(st.moduleUrl)) as Record<string, unknown>;
+      const exported = mod[st.exportName];
+      if (typeof exported !== 'function') {
+        throw new TypeError(PARALLEL_MESSAGES.invalidModuleExport(st.moduleUrl, st.exportName));
+      }
+      out.push({ kind: st.kind, fn: exported as (v: unknown, env: Record<string, unknown>) => unknown });
+    } else if (codeGen) {
+      const compiled = new Function(`return (${st.fnSource})`)() as (v: unknown, env: Record<string, unknown>) => unknown;
+      out.push({ kind: st.kind, fn: compiled });
+    } else {
+      out.push({
+        kind: st.kind,
+        fn: rawFns[i]!.fn as (v: unknown, env: Record<string, unknown>) => unknown,
+      });
+    }
+  }
+  return out;
+}
+
 function materializeSourceArray(source: unknown): unknown[] {
   if (Array.isArray(source)) {
     return source;
@@ -383,12 +527,12 @@ function materializeSourceArray(source: unknown): unknown[] {
 
 function runLocalStages(
   initial: unknown,
-  rawFns: readonly CompiledLocalStage[] | readonly { readonly kind: 'where' | 'select'; readonly fn: Function }[],
+  compiledStages: readonly CompiledLocalStage[],
   env: Record<string, unknown>,
 ): { keep: true; value: unknown } | { keep: false } {
   let val = initial;
-  for (let i = 0; i < rawFns.length; i++) {
-    const st = rawFns[i]!;
+  for (let i = 0; i < compiledStages.length; i++) {
+    const st = compiledStages[i]!;
     if (st.kind === 'where') {
       if (!st.fn(val, env)) {
         return { keep: false };
@@ -405,7 +549,7 @@ function lowerItemsByShape(
   shape: ShapeDescriptor,
   numericPolicy: NumericPolicyValue,
 ): unknown {
-  const out = $(items).numeric(numericPolicy);
+  const out = applyLocalNumericPolicy(items, numericPolicy);
   switch (shape.kind) {
     case ShapeKind.String:
       return out.to(String);
@@ -422,6 +566,10 @@ function lowerItemsByShape(
     default:
       return items;
   }
+}
+
+function applyLocalNumericPolicy(items: unknown[], numericPolicy: NumericPolicyValue) {
+  return $(items).numeric(numericPolicy);
 }
 
 function splitChunks<T>(

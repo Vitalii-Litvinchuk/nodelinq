@@ -27,6 +27,7 @@ import type {
   SanitizedBatch,
   SanitizerStage,
   SealedGridEngine,
+  SealedStagingOverlay,
   SealedWriteResult,
   SourceAdapter,
   StagedBatch,
@@ -103,9 +104,21 @@ export function createReadOnlyContextTrap<TRow extends object, TValue>(
   return wrap(ctx);
 }
 
+const DEGENERATE_STAGES = new WeakSet<object>();
+
+function isIdentityCallback(fn: Function): boolean {
+  const fnSrc = fn.toString().replace(/\s+/g, '');
+  if (/^(?:async)?\(?([A-Za-z_$][\w$]*)\)?=>(?:\{return\1;?\}|\1)$/.test(fnSrc)) {
+    return true;
+  }
+  if (/^(?:async)?function(?:[A-Za-z_$][\w$]*)?\(([A-Za-z_$][\w$]*)\)\{return\1;?\}$/.test(fnSrc)) {
+    return true;
+  }
+  return /^[A-Za-z_$][\w$]*\(([A-Za-z_$][\w$]*)\)\{return\1;?\}$/.test(fnSrc);
+}
+
 function looksDegenerateNoop(stage: WriteStageBase<unknown, unknown, number>): boolean {
-  const fnSrc = stage.execute.toString().replace(/\s+/g, '');
-  return fnSrc === 'execute(x){returnx;}' || fnSrc === '(x)=>x' || fnSrc === 'x=>x';
+  return DEGENERATE_STAGES.has(stage) || isIdentityCallback(stage.execute);
 }
 
 /** Validate runtime stage arrays (including spread plugins) during seal(). */
@@ -145,8 +158,14 @@ export function sealGridStages(
       }
       hasSanitizer = true;
     } else if (stage.__stageRank === WriteStageRank.Validator) {
+      if (looksDegenerateNoop(stage)) {
+        throw new PipelineInvariantError(GRID_MESSAGES.noopStageForbidden(stage.name));
+      }
       hasValidator = true;
     } else if (stage.__stageRank === WriteStageRank.BatchStaging) {
+      if (looksDegenerateNoop(stage)) {
+        throw new PipelineInvariantError(GRID_MESSAGES.noopStageForbidden(stage.name));
+      }
       hasBatcher = true;
     }
   }
@@ -233,11 +252,15 @@ export function defineSanitizerStage<TRow extends object>(
   name: string,
   execute: (batch: readonly MutationIntent<TRow>[]) => readonly MutationIntent<TRow>[] | Promise<readonly MutationIntent<TRow>[]>,
 ): SanitizerStage<TRow> {
-  return {
+  const stage: SanitizerStage<TRow> = {
     __stageRank: WriteStageRank.Sanitizer,
     name,
     execute: async (batch) => stampBrand<SanitizedBatch<TRow>>(await execute(batch)),
   };
+  if (isIdentityCallback(execute)) {
+    DEGENERATE_STAGES.add(stage);
+  }
+  return stage;
 }
 
 /** Create a typed W3 ValidatorStage without consumer-side brand casts. */
@@ -245,11 +268,15 @@ export function defineValidatorStage<TRow extends object>(
   name: string,
   execute: (batch: readonly MutationIntent<TRow>[]) => readonly MutationIntent<TRow>[] | Promise<readonly MutationIntent<TRow>[]>,
 ): ValidatorStage<TRow> {
-  return {
+  const stage: ValidatorStage<TRow> = {
     __stageRank: WriteStageRank.Validator,
     name,
     execute: async (batch) => stampBrand<ValidatedBatch<TRow>>(await execute(batch)),
   };
+  if (isIdentityCallback(execute)) {
+    DEGENERATE_STAGES.add(stage);
+  }
+  return stage;
 }
 
 /** Create a typed W4 BatchStagingStage without consumer-side brand casts. */
@@ -257,11 +284,15 @@ export function defineBatchStagingStage<TRow extends object>(
   name: string,
   execute: (batch: readonly MutationIntent<TRow>[]) => { readonly applied: number; readonly summary: StagingSummary } | Promise<{ readonly applied: number; readonly summary: StagingSummary }>,
 ): BatchStagingStage<TRow> {
-  return {
+  const stage: BatchStagingStage<TRow> = {
     __stageRank: WriteStageRank.BatchStaging,
     name,
     execute: async (batch) => stampBrand<StagedBatch<TRow>>(await execute(batch)),
   };
+  if (isIdentityCallback(execute)) {
+    DEGENERATE_STAGES.add(stage);
+  }
+  return stage;
 }
 
 /** Create a typed W5 CommitTransportStage without consumer-side brand casts. */
@@ -396,9 +427,10 @@ export function createGridPipelineBuilder<TRow extends object>(
       const notify = () => {
         for (const fn of listeners) fn();
       };
+      const sealedOverlay = createSealedOverlayView(overlay);
 
       return {
-        overlay,
+        overlay: sealedOverlay,
         executeRead(): FrozenGridSnapshot<TRow> {
           if (disposed) throw new PipelineInvariantError(GRID_MESSAGES.disposedContainer);
           const raw = sourceStage.execute();
@@ -460,4 +492,24 @@ export function createGridContainer<TRow extends object>(
       engine.dispose();
     },
   };
+}
+
+function createSealedOverlayView<TRow extends object>(
+  overlay: StagingOverlay<TRow>,
+): SealedStagingOverlay<TRow> {
+  return Object.freeze({
+    getDelta: (rowId) => overlay.getDelta(rowId),
+    getAllDeltas: () => overlay.getAllDeltas(),
+    getError: (rowId) => overlay.getError(rowId),
+    getAllErrors: () => overlay.getAllErrors(),
+    getPendingIds: () => overlay.getPendingIds(),
+    getSummary: () => overlay.getSummary(),
+    canUndo: () => overlay.canUndo(),
+    canRedo: () => overlay.canRedo(),
+    undo: () => overlay.undo(),
+    redo: () => overlay.redo(),
+    rebaseOverBase: (confirmedRows) => overlay.rebaseOverBase(confirmedRows),
+    mergeWithBase: (confirmedRows, getRank) => overlay.mergeWithBase(confirmedRows, getRank),
+    discardAll: () => overlay.discardAll(),
+  });
 }

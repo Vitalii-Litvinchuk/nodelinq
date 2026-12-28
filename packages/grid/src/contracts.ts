@@ -197,8 +197,20 @@ export interface PipelineFlags {
   readonly batcher: boolean;
 }
 
+export type SealedStagingOverlay<TRow extends object> = Omit<
+  StagingOverlay<TRow>,
+  | 'stageCell'
+  | 'stageCreate'
+  | 'stageDelete'
+  | 'stageRestore'
+  | 'stageReorder'
+  | 'stageBatchPaste'
+  | 'markPending'
+  | 'applyPartialCommit'
+>;
+
 export interface SealedGridEngine<TRow extends object> {
-  readonly overlay: StagingOverlay<TRow>;
+  readonly overlay: SealedStagingOverlay<TRow>;
   executeRead(): FrozenGridSnapshot<TRow>;
   enqueueWrite(intents: readonly MutationIntent<TRow>[]): Promise<SealedWriteResult<TRow>>;
   commit(): Promise<SealedWriteResult<TRow>>;
@@ -235,7 +247,7 @@ export interface GridPipelineBuilder<
 
 export interface GridDIContainer<TRow extends object> extends Disposable {
   readonly engine: SealedGridEngine<TRow>;
-  readonly overlay: StagingOverlay<TRow>;
+  readonly overlay: SealedStagingOverlay<TRow>;
   dispose(): void;
 }
 

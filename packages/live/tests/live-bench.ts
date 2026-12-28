@@ -26,7 +26,7 @@ const rows: Order[] = Array.from({ length: N }, (_, i) => ({
 const col = createLiveCollection<Order, number>((o) => o.id);
 col.setMany(rows);
 
-using liveTop = col
+const liveTop = col
   .live()
   .where((o) => o.status === 'paid' && o.risk < 0.85)
   .orderByDescending((o) => o.total)

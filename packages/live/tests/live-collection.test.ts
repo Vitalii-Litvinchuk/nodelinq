@@ -42,7 +42,7 @@ describe('@nodelinq/live', () => {
     }));
     orders.setMany(items);
 
-    using view = orders
+    const view = orders
       .live()
       .where((o) => o.status === 'paid')
       .orderByDescending((o) => o.total)
@@ -50,32 +50,36 @@ describe('@nodelinq/live', () => {
       .select((o) => ({ id: o.id, total: o.total }))
       .build();
 
-    let notifications = 0;
-    const initialSnap = view.snapshot();
-    assert.equal(initialSnap.length, 5);
-    assert.equal(initialSnap[0]?.id, 'o-000');
-    view.subscribe(() => {
-      notifications++;
-    });
+    try {
+      let notifications = 0;
+      const initialSnap = view.snapshot();
+      assert.equal(initialSnap.length, 5);
+      assert.equal(initialSnap[0]?.id, 'o-000');
+      view.subscribe(() => {
+        notifications++;
+      });
 
-    // Mutate item far outside Top-5 (does not enter Top-5)
-    orders.patch('o-150', { total: 5_001 });
-    assert.equal(notifications, 0);
-    assert.equal(view.snapshot(), initialSnap);
+      // Mutate item far outside Top-5 (does not enter Top-5)
+      orders.patch('o-150', { total: 5_001 });
+      assert.equal(notifications, 0);
+      assert.equal(view.snapshot(), initialSnap);
 
-    // Promote item into Top-5
-    orders.patch('o-150', { total: 999_999 });
-    assert.equal(notifications, 1);
-    assert.notEqual(view.snapshot(), initialSnap);
-    assert.equal(view.snapshot()[0]?.id, 'o-150');
+      // Promote item into Top-5
+      orders.patch('o-150', { total: 999_999 });
+      assert.equal(notifications, 1);
+      assert.notEqual(view.snapshot(), initialSnap);
+      assert.equal(view.snapshot()[0]?.id, 'o-150');
 
-    // Batch multiple changes into a single notification
-    orders.batch(() => {
-      orders.patch('o-150', { status: 'cancelled' });
-      orders.patch('o-001', { total: 500_000 });
-    });
-    assert.equal(notifications, 2);
-    assert.equal(view.snapshot()[0]?.id, 'o-001');
+      // Batch multiple changes into a single notification
+      orders.batch(() => {
+        orders.patch('o-150', { status: 'cancelled' });
+        orders.patch('o-001', { total: 500_000 });
+      });
+      assert.equal(notifications, 2);
+      assert.equal(view.snapshot()[0]?.id, 'o-001');
+    } finally {
+      view[Symbol.dispose]();
+    }
   });
 
   it('updates reactively on LiveParam changes and supports countBy / groupBy / aggregateBy', () => {
@@ -87,52 +91,63 @@ describe('@nodelinq/live', () => {
       { id: '3', status: 'pending', country: 'PL', total: 300, risk: 0.95 },
     ]);
 
-    using view = orders
+    const view = orders
       .live()
       .withParam('minRisk', minRisk)
       .where((o, p) => o.risk >= p.minRisk)
       .orderByDescending((o) => o.total)
       .build();
+    const counts = orders.live().countBy((o) => o.country);
+    const sums = orders.live().aggregateBy((o) => o.country, 0, (acc, o) => acc + o.total);
+    const groups = orders.live().groupBy((o) => o.country);
 
-    assert.deepEqual(view.snapshot().map((o) => o.id), ['3', '1']);
-    assert.deepEqual(view.asEnumerable().select((o) => o.id).$, ['3', '1']);
+    try {
+      assert.deepEqual(view.snapshot().map((o) => o.id), ['3', '1']);
+      assert.deepEqual(view.asEnumerable().select((o) => o.id).$, ['3', '1']);
 
-    minRisk.set(0.92);
-    assert.deepEqual(view.snapshot().map((o) => o.id), ['3']);
+      minRisk.set(0.92);
+      assert.deepEqual(view.snapshot().map((o) => o.id), ['3']);
 
-    using counts = orders.live().countBy((o) => o.country);
-    assert.equal(counts.snapshot().get('UA'), 2);
-    assert.equal(counts.snapshot().get('PL'), 1);
+      assert.equal(counts.snapshot().get('UA'), 2);
+      assert.equal(counts.snapshot().get('PL'), 1);
 
-    using sums = orders.live().aggregateBy((o) => o.country, 0, (acc, o) => acc + o.total);
-    assert.equal(sums.snapshot().get('UA'), 300);
-    assert.equal(sums.snapshot().get('PL'), 300);
+      assert.equal(sums.snapshot().get('UA'), 300);
+      assert.equal(sums.snapshot().get('PL'), 300);
 
-    using groups = orders.live().groupBy((o) => o.country);
-    assert.equal(groups.snapshot().get('UA')?.length, 2);
+      assert.equal(groups.snapshot().get('UA')?.length, 2);
+    } finally {
+      view[Symbol.dispose]();
+      counts[Symbol.dispose]();
+      sums[Symbol.dispose]();
+      groups[Symbol.dispose]();
+    }
   });
 
   it('emits initial and subsequent snapshots via async changes(signal) and cleans up on dispose()', async () => {
     const orders = createLiveCollection<Order, string>((o) => o.id);
     orders.set({ id: '1', status: 'paid', country: 'UA', total: 10, risk: 0.1 });
 
-    using view = orders.live().orderBy((o) => o.total).build();
-    const ac = new AbortController();
-    const seen: number[] = [];
+    const view = orders.live().orderBy((o) => o.total).build();
+    try {
+      const ac = new AbortController();
+      const seen: number[] = [];
 
-    const reader = (async () => {
-      for await (const snap of view.changes(ac.signal)) {
-        seen.push(snap.length);
-        if (seen.length === 2) {
-          ac.abort();
+      const reader = (async () => {
+        for await (const snap of view.changes(ac.signal)) {
+          seen.push(snap.length);
+          if (seen.length === 2) {
+            ac.abort();
+          }
         }
-      }
-    })();
+      })();
 
-    await new Promise((r) => setImmediate(r));
-    orders.set({ id: '2', status: 'paid', country: 'PL', total: 20, risk: 0.2 });
-    await reader;
-    assert.deepEqual(seen, [1, 2]);
+      await new Promise((r) => setImmediate(r));
+      orders.set({ id: '2', status: 'paid', country: 'PL', total: 20, risk: 0.2 });
+      await reader;
+      assert.deepEqual(seen, [1, 2]);
+    } finally {
+      view[Symbol.dispose]();
+    }
   });
 
   it('stops receiving updates after dispose() / Symbol.dispose()', () => {

@@ -205,11 +205,15 @@ describe('@nodelinq/grid — DI Pipeline Kernel, seal() & DEV traps', () => {
       .withBatcher(batcher)
       .build();
 
-    using container = createGridContainer(engine);
-    await container.engine.enqueueWrite([{ kind: 'cell', rowId: 1, columnId: 'status', nextValue: '  paid  ' }]);
-    const snap = container.engine.executeRead();
-    assert.equal(snap.rows[0]!.data.status, 'paid');
-    assert.equal(snap.dirtySummary.updated, 1);
+    const container = createGridContainer(engine);
+    try {
+      await container.engine.enqueueWrite([{ kind: 'cell', rowId: 1, columnId: 'status', nextValue: '  paid  ' }]);
+      const snap = container.engine.executeRead();
+      assert.equal(snap.rows[0]!.data.status, 'paid');
+      assert.equal(snap.dirtySummary.updated, 1);
+    } finally {
+      container[Symbol.dispose]();
+    }
 
     // Core adapter also works identically
     const coreSnap = createGridPipelineBuilder<OrderRow>()

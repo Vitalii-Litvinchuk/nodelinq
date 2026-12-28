@@ -103,10 +103,12 @@ describe('Core API & Shape Preservation', () => {
     assert.ok(scaled instanceof Float64Array);
     assert.deepEqual([...scaled], [1.5, 3, 4.5]);
 
-    const f16 = new Float16Array([1, 2, 4]);
-    const f16Out = $(f16).select((x) => x * 2).$;
-    assert.ok(f16Out instanceof Float16Array);
-    assert.deepEqual([...f16Out], [2, 4, 8]);
+    if (typeof Float16Array === 'function') {
+      const f16 = new Float16Array([1, 2, 4]);
+      const f16Out = $(f16).select((x) => x * 2).$;
+      assert.ok(f16Out instanceof Float16Array);
+      assert.deepEqual([...f16Out], [2, 4, 8]);
+    }
 
     const bi = new BigInt64Array([1n, 2n, 3n]);
     const biOut = $(bi).select((x) => x * 10n).$;

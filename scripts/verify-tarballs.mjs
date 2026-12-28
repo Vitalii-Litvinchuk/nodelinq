@@ -4,7 +4,7 @@
  * 2. Audits each `.tgz` manifest (no dead `scripts`, no `postinstall`, `types` first in `exports`)
  *    and archive contents (no `docs/`, `src/`, `tests/`, `type-tests/`, `samples/`, `scripts/`, `*.tsbuildinfo`).
  * 3. Installs the packed `.tgz` files into a fresh temp consumer directory outside the monorepo.
- * 4. Imports every public entry point on Node.js 24+ and runs P0/P1 regression checks.
+ * 4. Imports every public entry point on Node.js 22+ and runs P0/P1 regression checks.
  * 5. Runs consumer `tsc --noEmit` against the real packaged `.d.ts` declarations.
  */
 
@@ -135,8 +135,9 @@ assert.equal(typeof toDrizzleQuery, 'function');
 const col = createLiveCollection((x) => x.id);
 const minP = createLiveParam(1);
 col.setMany([{ id: 1, v: 2 }, { id: 2, v: 0 }]);
-using lv = col.live().withParam('min', minP).where((x, p) => x.v >= p.min).orderByDescending((x) => x.v).take(1).build();
+const lv = col.live().withParam('min', minP).where((x, p) => x.v >= p.min).orderByDescending((x) => x.v).take(1).build();
 assert.deepEqual(lv.snapshot().map((x) => x.id), [1]);
+lv[Symbol.dispose]();
 assert.equal(typeof createStagingOverlay, 'function');
 assert.ok(generateKeyBetween('V', 'W') > 'V');
 assert.equal(parseClipboardPayload({ text: 'a\\tb' }).format, 'tsv');

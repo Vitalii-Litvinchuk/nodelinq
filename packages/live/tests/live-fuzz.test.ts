@@ -22,7 +22,7 @@ describe('@nodelinq/live property-based fuzz oracle vs @nodelinq/core', () => {
     const minScore = createLiveParam(-5);
     const onlyActive = createLiveParam(false);
 
-    using view = collection
+    const view = collection
       .live()
       .withParam('minScore', minScore)
       .withParam('onlyActive', onlyActive)
@@ -96,5 +96,6 @@ describe('@nodelinq/live property-based fuzz oracle vs @nodelinq/core', () => {
 
       assert.deepEqual([...view.snapshot()], computeOracle(), `Oracle mismatch at step ${String(step)}`);
     }
+    view[Symbol.dispose]();
   });
 });

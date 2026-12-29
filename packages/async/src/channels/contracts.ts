@@ -14,6 +14,10 @@ export interface UnboundedChannelOptions {
   readonly allowSynchronousContinuations?: boolean;
 }
 
+export interface PrioritizedChannelOptions<T> extends UnboundedChannelOptions {
+  readonly comparator?: (a: T, b: T) => number;
+}
+
 export interface BoundedChannelOptions<T = unknown> {
   readonly capacity: number;
   readonly fullMode?: BoundedChannelFullMode;

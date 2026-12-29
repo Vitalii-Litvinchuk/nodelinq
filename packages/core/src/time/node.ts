@@ -6,6 +6,7 @@ import type { DelayOptions, ITimer, TimeProvider, TimerOptions } from './contrac
 import { createNativeTimer, createProviderDelay } from './shared.ts';
 
 export type { DelayOptions, ITimer, TimeProvider, TimeProviderLike, TimerOptions } from './contracts.ts';
+export { ASYNC_DISPOSE_SYMBOL, DISPOSE_SYMBOL } from './dispose-symbols.ts';
 
 let cachedNodeProvider: TimeProvider | undefined;
 

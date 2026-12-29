@@ -7,6 +7,7 @@ import {
   createBoundedChannel,
   createUnboundedChannel,
 } from '../src/channels/index.ts';
+import { createUnboundedPrioritizedChannel } from '../src/channels/prioritized.ts';
 import { createPeriodicTimer } from '../src/timers/node.ts';
 
 describe('@nodelinq/async/channels', () => {
@@ -142,6 +143,27 @@ describe('@nodelinq/async/channels', () => {
       .select((x) => x * 10)
       .to(Array);
     assert.deepEqual(evens, [20, 40]);
+  });
+
+  it('orders items by priority in @nodelinq/async/channels/prioritized', async () => {
+    interface Job {
+      readonly id: string;
+      readonly priority: number;
+    }
+    const ch = createUnboundedPrioritizedChannel<Job>({
+      comparator: (a, b) => a.priority - b.priority,
+    });
+    ch.writer.tryWrite({ id: 'low', priority: 10 });
+    ch.writer.tryWrite({ id: 'high', priority: 1 });
+    ch.writer.tryWrite({ id: 'mid', priority: 5 });
+    ch.writer.complete();
+
+    const order: string[] = [];
+    for await (const job of ch.reader.readAllAsync()) {
+      order.push(job.id);
+    }
+    assert.deepEqual(order, ['high', 'mid', 'low']);
+    await ch.reader.completion;
   });
 });
 

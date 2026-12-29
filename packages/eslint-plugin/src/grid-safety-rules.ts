@@ -56,6 +56,7 @@ export interface SafetyRuleContext {
     node: LooseNode;
     messageId: string;
     data?: Record<string, string>;
+    fix?: ((fixer: { replaceText(node: LooseNode, text: string): unknown }) => unknown) | undefined;
     suggest?: readonly {
       messageId: string;
       fix(fixer: { replaceText(node: LooseNode, text: string): unknown }): unknown;

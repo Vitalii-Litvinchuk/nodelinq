@@ -75,6 +75,39 @@ class FakeTimeProviderImpl implements FakeTimeProvider {
     this.advance(deltaMs);
   }
 
+  private findEarliestDueIdx(targetMonotonic: number): number {
+    let earliestIdx = -1;
+    for (let i = 0; i < this.timers.length; i++) {
+      const rec = this.timers[i]!;
+      if (rec.disposed || rec.dueAt > targetMonotonic) {
+        continue;
+      }
+      if (
+        earliestIdx === -1 ||
+        rec.dueAt < this.timers[earliestIdx]!.dueAt ||
+        (rec.dueAt === this.timers[earliestIdx]!.dueAt && rec.seq < this.timers[earliestIdx]!.seq)
+      ) {
+        earliestIdx = i;
+      }
+    }
+    return earliestIdx;
+  }
+
+  private fireTimerAt(idx: number): void {
+    const next = this.timers[idx]!;
+    const elapsedStep = Math.max(0, next.dueAt - this.monotonicMs);
+    this.monotonicMs += elapsedStep;
+    this.utcNowMs += elapsedStep;
+
+    if (Number.isFinite(next.period) && next.period > 0) {
+      next.dueAt += next.period;
+    } else {
+      this.timers.splice(idx, 1);
+    }
+
+    next.callback(next.state);
+  }
+
   advance(deltaMs: number): void {
     if (!Number.isFinite(deltaMs) || deltaMs < 0) {
       throw new RangeError('advance deltaMs must be a non-negative finite number.');
@@ -83,37 +116,11 @@ class FakeTimeProviderImpl implements FakeTimeProvider {
     const targetUtc = this.utcNowMs + deltaMs;
 
     while (true) {
-      let earliestIdx = -1;
-      for (let i = 0; i < this.timers.length; i++) {
-        const rec = this.timers[i]!;
-        if (rec.disposed || rec.dueAt > targetMonotonic) {
-          continue;
-        }
-        if (
-          earliestIdx === -1 ||
-          rec.dueAt < this.timers[earliestIdx]!.dueAt ||
-          (rec.dueAt === this.timers[earliestIdx]!.dueAt && rec.seq < this.timers[earliestIdx]!.seq)
-        ) {
-          earliestIdx = i;
-        }
-      }
-
+      const earliestIdx = this.findEarliestDueIdx(targetMonotonic);
       if (earliestIdx === -1) {
         break;
       }
-
-      const next = this.timers[earliestIdx]!;
-      const elapsedStep = Math.max(0, next.dueAt - this.monotonicMs);
-      this.monotonicMs += elapsedStep;
-      this.utcNowMs += elapsedStep;
-
-      if (Number.isFinite(next.period) && next.period > 0) {
-        next.dueAt += next.period;
-      } else {
-        this.timers.splice(earliestIdx, 1);
-      }
-
-      next.callback(next.state);
+      this.fireTimerAt(earliestIdx);
     }
 
     this.monotonicMs = targetMonotonic;
@@ -122,9 +129,33 @@ class FakeTimeProviderImpl implements FakeTimeProvider {
   }
 
   async advanceAsync(deltaMs: number): Promise<void> {
-    this.advance(deltaMs);
-    await Promise.resolve();
-    await Promise.resolve();
+    if (!Number.isFinite(deltaMs) || deltaMs < 0) {
+      throw new RangeError('advanceAsync deltaMs must be a non-negative finite number.');
+    }
+    const targetMonotonic = this.monotonicMs + deltaMs;
+    const targetUtc = this.utcNowMs + deltaMs;
+
+    for (let m = 0; m < 4; m++) {
+      await Promise.resolve();
+    }
+
+    while (true) {
+      const earliestIdx = this.findEarliestDueIdx(targetMonotonic);
+      if (earliestIdx === -1) {
+        break;
+      }
+      this.fireTimerAt(earliestIdx);
+      for (let m = 0; m < 6; m++) {
+        await Promise.resolve();
+      }
+    }
+
+    this.monotonicMs = targetMonotonic;
+    this.utcNowMs = targetUtc;
+    this.compactDisposed();
+    for (let m = 0; m < 4; m++) {
+      await Promise.resolve();
+    }
   }
 
   createTimer(

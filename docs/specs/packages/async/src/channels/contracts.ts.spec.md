@@ -7,6 +7,8 @@
 Юніон режимів переповнення каналу (`wait` | `dropOldest` | `dropNewest` | `dropWrite`).
 ### `UnboundedChannelOptions`
 Налаштування необмеженого каналу (`singleReader`, `singleWriter`, `allowSynchronousContinuations`).
+### `PrioritizedChannelOptions`
+Налаштування необмеженого пріоритетного каналу (`comparator` + базові опції необмеженого каналу).
 ### `BoundedChannelOptions`
 Налаштування обмеженого каналу (`capacity`, `fullMode`, `onItemDropped`, `singleReader`, `singleWriter`).
 ### `TryReadResult`

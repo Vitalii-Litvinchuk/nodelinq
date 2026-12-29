@@ -32,6 +32,18 @@
       "types": "./dist/register-types.d.ts",
       "default": "./dist/register.js"
     },
+    "./search-simd": {
+      "types": "./dist/search-simd/index.d.ts",
+      "module-sync": "./dist/search-simd/index.js",
+      "import": "./dist/search-simd/index.js",
+      "default": "./dist/search-simd/index.js"
+    },
+    "./dataflow-workers": {
+      "types": "./dist/dataflow-workers/index.d.ts",
+      "module-sync": "./dist/dataflow-workers/index.js",
+      "import": "./dist/dataflow-workers/index.js",
+      "default": "./dist/dataflow-workers/index.js"
+    },
     "./package.json": "./package.json"
   },
   "sideEffects": [

@@ -89,6 +89,69 @@ async function verifyCrossIsolationAndBudgets(consumerDir) {
       forbidden: ['timers/', 'time/', 'priority-queue', 'async-sequence', 'node:'],
       maxGzipBytes: 3600,
     },
+    {
+      name: '@nodelinq/core/collections/priority-queue',
+      platform: 'browser',
+      code: `import { createPriorityQueue } from '@nodelinq/core/collections/priority-queue'; const q = createPriorityQueue({ numericPriority: true }); q.enqueue('a', 1); globalThis.__pq = q.dequeue();`,
+      forbidden: ['ring-buffer', 'frozen', 'search/', 'time/', 'bridge'],
+      maxGzipBytes: 1600,
+    },
+    {
+      name: '@nodelinq/core/collections/frozen',
+      platform: 'browser',
+      code: `import { createFrozenDictionary } from '@nodelinq/core/collections/frozen'; const d = createFrozenDictionary([['a', 1], ['b', 2]]); globalThis.__fd = d.get('a');`,
+      forbidden: ['ring-buffer', 'priority-queue', 'search/', 'time/', 'bridge'],
+      maxGzipBytes: 1900,
+    },
+    {
+      name: '@nodelinq/core/search/values',
+      platform: 'browser',
+      code: `import { createCharSearchValues } from '@nodelinq/core/search/values'; const sv = createCharSearchValues('aeiou'); globalThis.__sv = sv.indexOfAny('hello');`,
+      forbidden: ['ring-buffer', 'priority-queue', 'frozen', 'time/', 'bridge'],
+      maxGzipBytes: 2500,
+    },
+    {
+      name: '@nodelinq/async/channels/prioritized',
+      platform: 'browser',
+      code: `import { createUnboundedPrioritizedChannel } from '@nodelinq/async/channels/prioritized'; const ch = createUnboundedPrioritizedChannel(); ch.writer.tryWrite(1); globalThis.__pc = ch.reader.tryRead();`,
+      forbidden: ['timers/', 'time/', 'rate-limiting/', 'resilience/', 'dataflow/', 'async-sequence', 'node:'],
+      maxGzipBytes: 4200,
+    },
+    {
+      name: '@nodelinq/async/rate-limiting',
+      platform: 'browser',
+      code: `import { createConcurrencyLimiter, createSlidingWindowRateLimiter } from '@nodelinq/async/rate-limiting'; const l = createConcurrencyLimiter({ permitLimit: 2 }); const s = createSlidingWindowRateLimiter({ permitLimit: 5, windowMs: 1000, segmentsPerWindow: 4 }); globalThis.__rl = [l.attemptAcquire().isAcquired, s.attemptAcquire().isAcquired];`,
+      forbidden: ['channels/', 'timers/', 'resilience/', 'dataflow/', 'priority-queue', 'node:'],
+      maxGzipBytes: 4600,
+    },
+    {
+      name: '@nodelinq/async/resilience (retry-only browser)',
+      platform: 'browser',
+      code: `import { createResiliencePipeline, retry } from '@nodelinq/async/resilience'; const p = createResiliencePipeline(retry({ maxRetryAttempts: 2 })); globalThis.__rs = p;`,
+      forbidden: ['circuit-breaker', 'hedging', 'timeout', 'rate-limiting/', 'channels/', 'dataflow/', 'node:'],
+      maxGzipBytes: 2200,
+    },
+    {
+      name: '@nodelinq/async/dataflow (Buffer + Action)',
+      platform: 'browser',
+      code: `import { createBufferBlock, createActionBlock } from '@nodelinq/async/dataflow'; const b = createBufferBlock(); b.linkTo(createActionBlock(() => {})); globalThis.__df = b;`,
+      forbidden: ['join-block', 'batch-block', 'broadcast-block', 'write-once-block', 'rate-limiting/', 'resilience/', 'node:'],
+      maxGzipBytes: 3400,
+    },
+    {
+      name: '@nodelinq/live/channels-bridge',
+      platform: 'browser',
+      code: `import { fromChannelReader } from '@nodelinq/live/channels-bridge'; globalThis.__cb = fromChannelReader;`,
+      forbidden: ['channels/', 'timers/', 'rate-limiting/', 'resilience/', 'live-collection', 'btree'],
+      maxGzipBytes: 1100,
+    },
+    {
+      name: '@nodelinq/parallel/search-simd (browser)',
+      platform: 'browser',
+      code: `import { createSimdByteSearchValues } from '@nodelinq/parallel/search-simd'; globalThis.__simd = createSimdByteSearchValues;`,
+      forbidden: ['parallel-sequence', 'worker-pool', 'dataflow-workers', 'node:'],
+      maxGzipBytes: 2200,
+    },
   ];
 
   const telemetry = [];
@@ -106,7 +169,10 @@ async function verifyCrossIsolationAndBudgets(consumerDir) {
       logLevel: 'silent',
     });
 
-    const inputs = Object.keys(result.metafile.inputs).map((p) => p.replaceAll('\\', '/'));
+    const outKey = Object.keys(result.metafile.outputs)[0];
+    const inputs = Object.entries(result.metafile.outputs[outKey].inputs)
+      .filter(([, info]) => info.bytesInOutput > 0)
+      .map(([p]) => p.replaceAll('\\', '/'));
     for (const banned of c.forbidden) {
       const leak = inputs.find((inp) => inp.includes(banned));
       assert.equal(leak, undefined, `Forbidden module "${banned}" leaked into "${c.name}": ${String(leak)}`);
@@ -190,15 +256,26 @@ async function main() {
     await verifyZeroRetention(consumerDir, [
       '@nodelinq/core',
       '@nodelinq/core/collections/ring-buffer',
+      '@nodelinq/core/collections/priority-queue',
+      '@nodelinq/core/collections/frozen',
+      '@nodelinq/core/search/values',
       '@nodelinq/core/time',
       '@nodelinq/core/time/testing',
       '@nodelinq/async',
       '@nodelinq/async/channels',
+      '@nodelinq/async/channels/prioritized',
       '@nodelinq/async/timers',
+      '@nodelinq/async/rate-limiting',
+      '@nodelinq/async/resilience',
+      '@nodelinq/async/dataflow',
       '@nodelinq/parallel',
+      '@nodelinq/parallel/search-simd',
+      '@nodelinq/parallel/dataflow-workers',
       '@nodelinq/live',
+      '@nodelinq/live/channels-bridge',
       '@nodelinq/queryable',
       '@nodelinq/eslint-plugin',
+      '@nodelinq/eslint-plugin/browser',
       '@nodelinq/grid',
     ]);
 

@@ -9,3 +9,7 @@
 Асинхронна затримка поверх системного або переданого `TimeProviderLike`.
 ### `cachedNodeProvider`
 Лінивий кеш-інстанс Node.js провайдера часу.
+### `DISPOSE_SYMBOL`
+Реекспорт pure-символу `Symbol.dispose`.
+### `ASYNC_DISPOSE_SYMBOL`
+Реекспорт pure-символу `Symbol.asyncDispose`.

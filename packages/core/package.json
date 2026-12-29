@@ -40,6 +40,24 @@
       "import": "./dist/collections/ring-buffer/index.js",
       "default": "./dist/collections/ring-buffer/index.js"
     },
+    "./collections/priority-queue": {
+      "types": "./dist/collections/priority-queue/index.d.ts",
+      "module-sync": "./dist/collections/priority-queue/index.js",
+      "import": "./dist/collections/priority-queue/index.js",
+      "default": "./dist/collections/priority-queue/index.js"
+    },
+    "./collections/frozen": {
+      "types": "./dist/collections/frozen/index.d.ts",
+      "module-sync": "./dist/collections/frozen/index.js",
+      "import": "./dist/collections/frozen/index.js",
+      "default": "./dist/collections/frozen/index.js"
+    },
+    "./search/values": {
+      "types": "./dist/search/values/index.d.ts",
+      "module-sync": "./dist/search/values/index.js",
+      "import": "./dist/search/values/index.js",
+      "default": "./dist/search/values/index.js"
+    },
     "./time": {
       "types": "./dist/time/node.d.ts",
       "browser": "./dist/time/browser.js",

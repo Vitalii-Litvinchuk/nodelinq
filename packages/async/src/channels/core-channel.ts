@@ -27,19 +27,31 @@ interface WriteWaiter<T> {
   cleanupAbort?: () => void;
 }
 
+interface ChannelBuffer<T> {
+  readonly length: number;
+  readonly isEmpty: boolean;
+  pushBack(item: T): void;
+  shift(): T | undefined;
+  pop(): T | undefined;
+  peekFront(): T | undefined;
+}
+
 interface ChannelEngineConfig<T> {
   readonly capacity: number;
   readonly fullMode: BoundedChannelFullMode;
   readonly singleReader: boolean;
   readonly singleWriter: boolean;
   readonly onItemDropped?: (item: T) => void;
+  readonly createBuffer?: () => ChannelBuffer<T>;
 }
 
-/** Internal factory backing bounded and unbounded channels without Array.shift(). */
+/** Internal factory backing bounded, unbounded, and prioritized channels. */
 /* @__NO_SIDE_EFFECTS__ */
 export function createChannelCore<T>(config: ChannelEngineConfig<T>): Channel<T> {
   const initialBufCap = Number.isFinite(config.capacity) ? Math.min(config.capacity, 64) : 16;
-  const buffer: RingBuffer<T> = createRingBuffer<T>(Math.max(2, initialBufCap));
+  const buffer: ChannelBuffer<T> = config.createBuffer !== undefined
+    ? config.createBuffer()
+    : createRingBuffer<T>(Math.max(2, initialBufCap));
 
   let closed = false;
   let hasCloseError = false;

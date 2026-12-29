@@ -29,6 +29,12 @@
       "types": "./dist/index.d.ts",
       "default": "./dist/index.js"
     },
+    "./channels-bridge": {
+      "types": "./dist/channels-bridge/index.d.ts",
+      "module-sync": "./dist/channels-bridge/index.js",
+      "import": "./dist/channels-bridge/index.js",
+      "default": "./dist/channels-bridge/index.js"
+    },
     "./package.json": "./package.json"
   },
   "publishConfig": {

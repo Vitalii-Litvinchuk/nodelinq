@@ -8,8 +8,8 @@ const symRef = Symbol as unknown as {
   for(key: string): symbol;
 };
 
-export const DISPOSE_SYMBOL: symbol = /* @__PURE__ */ (() =>
-  symRef.dispose ?? symRef.for('Symbol.dispose'))();
+export const DISPOSE_SYMBOL: typeof Symbol.dispose = /* @__PURE__ */ (() =>
+  symRef.dispose ?? symRef.for('Symbol.dispose'))() as typeof Symbol.dispose;
 
-export const ASYNC_DISPOSE_SYMBOL: symbol = /* @__PURE__ */ (() =>
-  symRef.asyncDispose ?? symRef.for('Symbol.asyncDispose'))();
+export const ASYNC_DISPOSE_SYMBOL: typeof Symbol.asyncDispose = /* @__PURE__ */ (() =>
+  symRef.asyncDispose ?? symRef.for('Symbol.asyncDispose'))() as typeof Symbol.asyncDispose;

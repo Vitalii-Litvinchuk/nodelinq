@@ -46,6 +46,12 @@
       "import": "./dist/channels/index.js",
       "default": "./dist/channels/index.js"
     },
+    "./channels/prioritized": {
+      "types": "./dist/channels/prioritized.d.ts",
+      "module-sync": "./dist/channels/prioritized.js",
+      "import": "./dist/channels/prioritized.js",
+      "default": "./dist/channels/prioritized.js"
+    },
     "./timers": {
       "types": "./dist/timers/node.d.ts",
       "browser": "./dist/timers/browser.js",
@@ -54,6 +60,27 @@
         "import": "./dist/timers/node.js"
       },
       "default": "./dist/timers/browser.js"
+    },
+    "./rate-limiting": {
+      "types": "./dist/rate-limiting/index.d.ts",
+      "module-sync": "./dist/rate-limiting/index.js",
+      "import": "./dist/rate-limiting/index.js",
+      "default": "./dist/rate-limiting/index.js"
+    },
+    "./resilience": {
+      "types": "./dist/resilience/node.d.ts",
+      "browser": "./dist/resilience/browser.js",
+      "node": {
+        "module-sync": "./dist/resilience/node.js",
+        "import": "./dist/resilience/node.js"
+      },
+      "default": "./dist/resilience/browser.js"
+    },
+    "./dataflow": {
+      "types": "./dist/dataflow/index.d.ts",
+      "module-sync": "./dist/dataflow/index.js",
+      "import": "./dist/dataflow/index.js",
+      "default": "./dist/dataflow/index.js"
     },
     "./package.json": "./package.json"
   },

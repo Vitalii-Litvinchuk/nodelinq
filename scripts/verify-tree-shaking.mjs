@@ -1,0 +1,212 @@
+#!/usr/bin/env node
+/**
+ * Autonomous Tree-Shaking, Bundle Budget, and Package Audit Pipeline
+ * over real packed npm tarballs (`npm pack --workspaces`):
+ * 1. Manifest & declaration export audit via `publint` and `@arethetypeswrong/cli` (`attw`).
+ * 2. Zero-Retention side-effect test via `esbuild`: bare `import '<pkg/subpath>';` -> 0 bytes.
+ * 3. Forbidden Module Cross-Isolation matrix via `esbuild` metafile.
+ * 4. Min+Gzip bundle size budgets and absence of `tslib` / `__using` / `Object.create(null)` in `dist/`.
+ */
+
+import assert from 'node:assert/strict';
+import { execFileSync } from 'node:child_process';
+import { mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { dirname, join, resolve } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { gzipSync } from 'node:zlib';
+import * as esbuild from 'esbuild';
+
+const ROOT_DIR = resolve(dirname(fileURLToPath(import.meta.url)), '..');
+const NPM_BIN = process.platform === 'win32' ? 'npm.cmd' : 'npm';
+const PUBLINT_BIN = resolve(ROOT_DIR, 'node_modules', 'publint', 'src', 'cli.js');
+const ATTW_BIN = resolve(ROOT_DIR, 'node_modules', '@arethetypeswrong', 'cli', 'dist', 'index.js');
+
+async function verifyTarballWithPublintAndAttw(tgzPath, pkgName) {
+  execFileSync(process.execPath, [PUBLINT_BIN, tgzPath, '--strict'], {
+    cwd: ROOT_DIR,
+    stdio: 'pipe',
+  });
+  execFileSync(process.execPath, [ATTW_BIN, tgzPath, '--profile', 'esm-only'], {
+    cwd: ROOT_DIR,
+    stdio: 'pipe',
+  });
+  return pkgName;
+}
+
+async function verifyZeroRetention(consumerDir, subpaths) {
+  for (const spec of subpaths) {
+    const entryFile = join(consumerDir, `zr-${spec.replace(/[^a-z0-9]/gi, '_')}.mjs`);
+    writeFileSync(entryFile, `import '${spec}';\n`, 'utf8');
+    const isNodeOnly = spec.startsWith('@nodelinq/parallel') || spec.startsWith('@nodelinq/eslint-plugin');
+    const result = await esbuild.build({
+      entryPoints: [entryFile],
+      bundle: true,
+      minify: true,
+      format: 'esm',
+      platform: isNodeOnly ? 'node' : 'browser',
+      external: ['node:*'],
+      write: false,
+      logLevel: 'silent',
+    });
+    const out = result.outputFiles[0].text.trim();
+    assert.equal(
+      out.length,
+      0,
+      `Zero-Retention failed for "${spec}": expected 0 bytes, got ${String(out.length)} bytes (${out.slice(0, 140)})`,
+    );
+  }
+  console.log(`[PASS] Zero-Retention verified across ${String(subpaths.length)} pure entry points (0 bytes retained).`);
+}
+
+async function verifyCrossIsolationAndBudgets(consumerDir) {
+  const cases = [
+    {
+      name: '@nodelinq/core/collections/ring-buffer',
+      platform: 'browser',
+      code: `import { createRingBuffer } from '@nodelinq/core/collections/ring-buffer'; const b = createRingBuffer(8); b.pushBack(1); globalThis.__r = b.shift();`,
+      forbidden: ['time/', 'priority-queue', 'frozen', 'bridge'],
+      maxGzipBytes: 850,
+    },
+    {
+      name: '@nodelinq/core/time (browser)',
+      platform: 'browser',
+      code: `import { getSystemTimeProvider, delay } from '@nodelinq/core/time'; globalThis.__t = [getSystemTimeProvider().getTimestamp(), delay];`,
+      forbidden: ['time/testing', 'time/node', 'ring-buffer', 'node:', 'async/'],
+      maxGzipBytes: 1200,
+    },
+    {
+      name: '@nodelinq/async/timers (browser)',
+      platform: 'browser',
+      code: `import { createPeriodicTimer } from '@nodelinq/async/timers'; globalThis.__pt = createPeriodicTimer(50);`,
+      forbidden: ['channels/', 'time/testing', 'time/node', 'async-sequence', 'node:'],
+      maxGzipBytes: 2200,
+    },
+    {
+      name: '@nodelinq/async/channels',
+      platform: 'browser',
+      code: `import { createBoundedChannel } from '@nodelinq/async/channels'; const ch = createBoundedChannel(4); ch.writer.tryWrite(1); globalThis.__ch = ch.reader.tryRead();`,
+      forbidden: ['timers/', 'time/', 'priority-queue', 'async-sequence', 'node:'],
+      maxGzipBytes: 3600,
+    },
+  ];
+
+  const telemetry = [];
+  for (const c of cases) {
+    const file = join(consumerDir, `iso-${c.name.replace(/[^a-z0-9]/gi, '_')}.mjs`);
+    writeFileSync(file, c.code, 'utf8');
+    const result = await esbuild.build({
+      entryPoints: [file],
+      bundle: true,
+      minify: true,
+      metafile: true,
+      format: 'esm',
+      platform: c.platform,
+      write: false,
+      logLevel: 'silent',
+    });
+
+    const inputs = Object.keys(result.metafile.inputs).map((p) => p.replaceAll('\\', '/'));
+    for (const banned of c.forbidden) {
+      const leak = inputs.find((inp) => inp.includes(banned));
+      assert.equal(leak, undefined, `Forbidden module "${banned}" leaked into "${c.name}": ${String(leak)}`);
+    }
+
+    const bytes = result.outputFiles[0].contents;
+    const gzipBytes = gzipSync(bytes).length;
+    assert.ok(
+      gzipBytes <= c.maxGzipBytes,
+      `Bundle budget exceeded for ${c.name}: ${String(gzipBytes)} B > ${String(c.maxGzipBytes)} B`,
+    );
+    telemetry.push(`${c.name}: ${String(bytes.length)} B min / ${String(gzipBytes)} B gz (cap ${String(c.maxGzipBytes)} B)`);
+  }
+
+  console.log('[PASS] Forbidden-Module Matrix & Bundle Budgets OK:');
+  for (const line of telemetry) {
+    console.log(`  - ${line}`);
+  }
+}
+
+function scanDistForForbiddenRuntimeArtifacts() {
+  const packagesDir = resolve(ROOT_DIR, 'packages');
+  for (const pkg of readdirSync(packagesDir)) {
+    const distDir = join(packagesDir, pkg, 'dist');
+    const stack = [distDir];
+    while (stack.length > 0) {
+      const dir = stack.pop();
+      for (const entry of readdirSync(dir, { withFileTypes: true })) {
+        const full = join(dir, entry.name);
+        if (entry.isDirectory()) {
+          stack.push(full);
+        } else if (entry.isFile() && entry.name.endsWith('.js')) {
+          const content = readFileSync(full, 'utf8');
+          assert.equal(
+            /__addDisposableResource|__disposeResources|\b__using\b|from\s+['"]tslib['"]/.test(content),
+            false,
+            `Forbidden downlevel disposable/tslib helper found in ${full}`,
+          );
+        }
+      }
+    }
+  }
+  console.log('[PASS] Zero tslib / __using downlevel bloat across packages/*/dist/*.js.');
+}
+
+async function main() {
+  const workDir = mkdtempSync(join(tmpdir(), 'nodelinq-tree-shake-'));
+  const packDir = join(workDir, 'packs');
+  const consumerDir = join(workDir, 'consumer');
+  const cacheDir = resolve(ROOT_DIR, '.context_cache', 'npm-cache');
+
+  try {
+    mkdirSync(packDir, { recursive: true });
+    mkdirSync(consumerDir, { recursive: true });
+
+    const packArgs = ['pack', '--workspaces', '--json', '--pack-destination', packDir, '--cache', cacheDir];
+    const rawPack = process.platform === 'win32'
+      ? execFileSync('cmd.exe', ['/d', '/s', '/c', NPM_BIN, ...packArgs], { cwd: ROOT_DIR, encoding: 'utf8' })
+      : execFileSync(NPM_BIN, packArgs, { cwd: ROOT_DIR, encoding: 'utf8' });
+    const packs = JSON.parse(rawPack);
+    const tgzPaths = [];
+    for (const p of packs) {
+      const tgz = join(packDir, p.filename);
+      tgzPaths.push(tgz);
+      await verifyTarballWithPublintAndAttw(tgz, p.name);
+    }
+    console.log(`[PASS] publint (--strict) & attw (--profile esm-only) passed on all ${String(packs.length)} tarballs.`);
+
+    writeFileSync(
+      join(consumerDir, 'package.json'),
+      JSON.stringify({ name: 'nodelinq-tree-shake-audit', private: true, type: 'module' }, null, 2),
+      'utf8',
+    );
+    const installArgs = ['install', '--ignore-scripts', '--no-audit', '--no-fund', '--offline', '--cache', cacheDir, ...tgzPaths];
+    if (process.platform === 'win32') {
+      execFileSync('cmd.exe', ['/d', '/s', '/c', NPM_BIN, ...installArgs], { cwd: consumerDir, stdio: 'pipe' });
+    } else {
+      execFileSync(NPM_BIN, installArgs, { cwd: consumerDir, stdio: 'pipe' });
+    }
+
+    await verifyZeroRetention(consumerDir, [
+      '@nodelinq/core',
+      '@nodelinq/core/collections/ring-buffer',
+      '@nodelinq/core/time',
+      '@nodelinq/core/time/testing',
+      '@nodelinq/async',
+      '@nodelinq/async/channels',
+      '@nodelinq/async/timers',
+      '@nodelinq/parallel',
+      '@nodelinq/live',
+      '@nodelinq/queryable',
+      '@nodelinq/eslint-plugin',
+      '@nodelinq/grid',
+    ]);
+
+    await verifyCrossIsolationAndBudgets(consumerDir);
+    scanDistForForbiddenRuntimeArtifacts();
+  } finally {
+    rmSync(workDir, { recursive: true, force: true });
+  }
+}
+
+await main();

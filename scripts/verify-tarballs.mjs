@@ -91,6 +91,11 @@ import { toKyselyQuery } from '@nodelinq/queryable/kysely';
 import { toDrizzleQuery } from '@nodelinq/queryable/drizzle';
 import { createLiveCollection, createLiveParam } from '@nodelinq/live';
 import { createStagingOverlay, generateKeyBetween, parseClipboardPayload } from '@nodelinq/grid';
+import { createRingBuffer } from '@nodelinq/core/collections/ring-buffer';
+import { getSystemTimeProvider, delay } from '@nodelinq/core/time';
+import { createFakeTimeProvider } from '@nodelinq/core/time/testing';
+import { createBoundedChannel, createUnboundedChannel } from '@nodelinq/async/channels';
+import { createPeriodicTimer } from '@nodelinq/async/timers';
 
 // 1. Default imports must not mutate global prototypes
 assert.equal('$' in Array.prototype, false);
@@ -142,6 +147,34 @@ assert.equal(typeof createStagingOverlay, 'function');
 assert.ok(generateKeyBetween('V', 'W') > 'V');
 assert.equal(parseClipboardPayload({ text: 'a\\tb' }).format, 'tsv');
 
+// 5c. Wave 1 autonomous subpaths (RingBuffer, TimeProvider/FakeTimeProvider, Channels, PeriodicTimer)
+const rb = createRingBuffer(4);
+rb.pushBack(10);
+rb.pushBack(20);
+assert.equal(rb.shift(), 10);
+assert.equal(getSystemTimeProvider().timestampFrequency > 0, true);
+const fakeClock = createFakeTimeProvider(1000);
+let fired = false;
+const timer = fakeClock.createTimer(() => { fired = true; }, null, 50, 0);
+fakeClock.advance(50);
+assert.equal(fired, true);
+timer.dispose();
+await delay(1, fakeClock);
+
+const ch = createBoundedChannel(2, { fullMode: 'wait' });
+assert.equal(ch.writer.tryWrite('hi'), true);
+ch.writer.complete();
+assert.equal(await ch.reader.readAsync(), 'hi');
+await ch.reader.completion;
+const chUnbounded = createUnboundedChannel();
+chUnbounded.writer.complete();
+
+const pt = createPeriodicTimer(100, { timeProvider: fakeClock });
+const nextTick = pt.waitForNextTickAsync();
+fakeClock.advance(100);
+assert.equal(await nextTick, true);
+pt.dispose();
+
 // 6. Opt-in bridge & register entry points load cleanly
 await import('@nodelinq/core/bridge');
 await import('@nodelinq/async/register');
@@ -159,6 +192,11 @@ import { parallel$ } from '@nodelinq/parallel';
 import { queryable } from '@nodelinq/queryable';
 import { createLiveCollection } from '@nodelinq/live';
 import { generateKeyBetween, parseClipboardPayload } from '@nodelinq/grid';
+import { createRingBuffer } from '@nodelinq/core/collections/ring-buffer';
+import { getSystemTimeProvider } from '@nodelinq/core/time';
+import { createFakeTimeProvider } from '@nodelinq/core/time/testing';
+import { createBoundedChannel } from '@nodelinq/async/channels';
+import { createPeriodicTimer } from '@nodelinq/async/timers';
 
 const a: number[] = $([1, 2, 3]).where((x) => x > 1).$;
 const b: string = $('a b').where((c) => c !== ' ').$;
@@ -170,7 +208,12 @@ const g = queryable<{ id: number; status: string }>('orders').where((r) => r.sta
 const h = createLiveCollection<{ id: number }, number>((x) => x.id).live().build().snapshot();
 const i: string = generateKeyBetween('V', 'W');
 const j = parseClipboardPayload({ text: 'hello' }).format;
-void [a, b, c, d, e, f, g, h, i, j];
+const rb = createRingBuffer<number>(8);
+const tp = getSystemTimeProvider();
+const ft = createFakeTimeProvider();
+const bc = createBoundedChannel<string>(4);
+const pt = createPeriodicTimer(100, { timeProvider: ft });
+void [a, b, c, d, e, f, g, h, i, j, rb, tp, ft, bc, pt];
 `;
     writeFileSync(join(consumerDir, 'consumer.ts'), consumerTs, 'utf8');
     const nodeTypesRoot = resolve(process.cwd(), 'node_modules', '@types');

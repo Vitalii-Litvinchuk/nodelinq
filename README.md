@@ -16,13 +16,13 @@ Shape-preserving, lazy LINQ ecosystem for **Node.js 22+**, with compiled ESM bui
 
 | Package | Version | Role | Runtime Deps |
 | :--- | :--- | :--- | :--- |
-| [`@nodelinq/core`](./packages/core) | `0.3.0` | Lazy shape-preserving `Seq<T, S>`, `$()`, `asEnumerable()`, `Linq`, opt-in `./bridge` (`.$`) & `./bridge-linq` (`.linq`), `.numeric()` integer policies, `strictFloat` warnings, bundled Agent Skill | `0` |
-| [`@nodelinq/async`](./packages/async) | `0.3.0` | Micro-batched `AsyncSeq<T, S>`, `asyncFromBatches()` for cursor drivers, synchronous `isThenable` fast-path, bounded concurrency, `AbortSignal`, `Symbol.asyncDispose`, `Readable` shape preservation, `./register` & `./bridge` | `@nodelinq/core` |
-| [`@nodelinq/parallel`](./packages/parallel) | `0.3.0` | Multi-core `where` / `select` / `aggregate` pipelines on `worker_threads` using static ESM worker files (no `eval`), `SharedArrayBuffer` 2-pass compaction, explicit `env`, and CSP-safe `whereModule` / `selectModule` stages | `@nodelinq/core` |
-| [`@nodelinq/eslint-plugin`](./packages/eslint-plugin) | `0.3.0` | ESLint v9+ / v10 (Flat Config) & Oxlint plugin providing numeric safety rules (`lossy-integer-conversion`, `lossy-float-conversion`) and `configs.grid` pipeline/render safety rules | `0` |
-| [`@nodelinq/queryable`](./packages/queryable) | `0.3.0` | Type-safe Column Proxy SQL query pushdown (`sqlite` / `postgres`) with zero native deps and structural Kysely / Drizzle adapters | `@nodelinq/core` |
-| [`@nodelinq/live`](./packages/live) | `0.3.0` | Incremental keyed collections and O(log N) B-Tree indexed live views with delta coalescing, Top-K suppression, `LiveParam`, and `using` disposal | `@nodelinq/core` |
-| [`@nodelinq/grid`](./packages/grid) | `0.3.0` | Headless data grid state, sealed Read/Write pipeline builder, `StagingOverlay` (Undo/Redo, HTTP 207 partial commits), base-62 fractional indexing, and `Ctrl+V` clipboard parser | `@nodelinq/core` |
+| [`@nodelinq/core`](./packages/core) | `0.4.0` | Lazy shape-preserving `Seq<T, S>`, `$()`, `asEnumerable()`, `Linq`, opt-in `./bridge` & `./bridge-linq`, `.numeric()` policies, `strictFloat`, plus tree-shakeable `./collections/ring-buffer`, `./time`, `./time/testing` | `0` |
+| [`@nodelinq/async`](./packages/async) | `0.4.0` | Micro-batched `AsyncSeq<T, S>`, `asyncFromBatches()`, `isThenable`, bounded concurrency, `AbortSignal`, `Symbol.asyncDispose`, `Readable`, plus tree-shakeable `./channels` & `./timers` (`PeriodicTimer`) | `@nodelinq/core` |
+| [`@nodelinq/parallel`](./packages/parallel) | `0.4.0` | Multi-core `where` / `select` / `aggregate` pipelines on `worker_threads` using static ESM worker files (no `eval`), `SharedArrayBuffer` 2-pass compaction, explicit `env`, and CSP-safe `whereModule` / `selectModule` stages | `@nodelinq/core` |
+| [`@nodelinq/eslint-plugin`](./packages/eslint-plugin) | `0.4.0` | ESLint v9+ / v10 (Flat Config) & Oxlint plugin providing numeric safety rules (`lossy-integer-conversion`, `lossy-float-conversion`) and `configs.grid` pipeline/render safety rules | `0` |
+| [`@nodelinq/queryable`](./packages/queryable) | `0.4.0` | Type-safe Column Proxy SQL query pushdown (`sqlite` / `postgres`) with zero native deps and structural Kysely / Drizzle adapters | `@nodelinq/core` |
+| [`@nodelinq/live`](./packages/live) | `0.4.0` | Incremental keyed collections and O(log N) B-Tree indexed live views with delta coalescing, Top-K suppression, `LiveParam`, and `using` disposal | `@nodelinq/core` |
+| [`@nodelinq/grid`](./packages/grid) | `0.4.0` | Headless data grid state, sealed Read/Write pipeline builder, `StagingOverlay` (Undo/Redo, HTTP 207 partial commits), base-62 fractional indexing, and `Ctrl+V` clipboard parser | `@nodelinq/core` |
 
 ## Quick Example
 
@@ -58,6 +58,7 @@ npm run check:sensitive
 npm run typecheck
 npm test
 npm run pack:verify
+npm run verify:tree-shaking
 ```
 
 ## License

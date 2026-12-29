@@ -1,6 +1,6 @@
 {
   "name": "@nodelinq/grid",
-  "version": "0.3.0",
+  "version": "0.4.0",
   "description": "Headless data grid state, staging overlay, base-62 fractional indexing, and smart Ctrl+V clipboard parser for @nodelinq/*.",
   "license": "MIT",
   "type": "module",
@@ -18,10 +18,10 @@
     "url": "https://github.com/Vitalii-Litvinchuk/nodelinq/issues"
   },
   "dependencies": {
-    "@nodelinq/core": "0.3.0"
+    "@nodelinq/core": "0.4.0"
   },
   "peerDependencies": {
-    "@nodelinq/live": "0.3.0"
+    "@nodelinq/live": "0.4.0"
   },
   "peerDependenciesMeta": {
     "@nodelinq/live": {

@@ -31,6 +31,8 @@ jobs:
       - run: npm test
       - name: Verify unpacked tarballs as an external consumer
         run: npm run pack:verify
+      - name: Verify strict tree-shaking, publint, and attw budgets
+        run: npm run verify:tree-shaking
 
   publish:
     needs: verify

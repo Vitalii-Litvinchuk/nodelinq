@@ -1,7 +1,7 @@
 {
   "name": "nodelinq-workspace",
   "private": true,
-  "version": "0.3.0",
+  "version": "0.4.0",
   "description": "Shape-preserving, lazy LINQ ecosystem for Node.js 22+ (sync, async, multi-core worker_threads, SQL query pushdown, incremental live views, and ESLint/Oxlint rules).",
   "type": "module",
   "license": "MIT",
@@ -22,10 +22,10 @@
   "scripts": {
     "build": "node scripts/build-packages.mjs",
     "pretest": "npm run build",
-    "test": "node --test packages/core/tests/core-and-shapes.test.ts packages/core/tests/bridge-and-numeric.test.ts packages/core/tests/numeric-edges.test.ts packages/eslint-plugin/tests/lossy-integer-conversion.test.ts packages/eslint-plugin/tests/lossy-float-conversion.test.ts packages/eslint-plugin/tests/grid-rules.test.ts packages/async/tests/async.test.ts packages/parallel/tests/parallel.test.ts packages/queryable/tests/queryable-sql.test.ts packages/live/tests/live-collection.test.ts packages/live/tests/live-fuzz.test.ts packages/grid/tests/pipeline-and-staging.test.ts packages/grid/tests/clipboard-parser.test.ts",
-    "test:core": "node --test packages/core/tests/core-and-shapes.test.ts packages/core/tests/bridge-and-numeric.test.ts packages/core/tests/numeric-edges.test.ts",
+    "test": "node --test packages/core/tests/core-and-shapes.test.ts packages/core/tests/bridge-and-numeric.test.ts packages/core/tests/numeric-edges.test.ts packages/core/tests/ring-buffer-and-time.test.ts packages/eslint-plugin/tests/lossy-integer-conversion.test.ts packages/eslint-plugin/tests/lossy-float-conversion.test.ts packages/eslint-plugin/tests/grid-rules.test.ts packages/async/tests/async.test.ts packages/async/tests/channels-and-timers.test.ts packages/parallel/tests/parallel.test.ts packages/queryable/tests/queryable-sql.test.ts packages/live/tests/live-collection.test.ts packages/live/tests/live-fuzz.test.ts packages/grid/tests/pipeline-and-staging.test.ts packages/grid/tests/clipboard-parser.test.ts",
+    "test:core": "node --test packages/core/tests/core-and-shapes.test.ts packages/core/tests/bridge-and-numeric.test.ts packages/core/tests/numeric-edges.test.ts packages/core/tests/ring-buffer-and-time.test.ts",
     "test:eslint": "node --test packages/eslint-plugin/tests/lossy-integer-conversion.test.ts packages/eslint-plugin/tests/lossy-float-conversion.test.ts packages/eslint-plugin/tests/grid-rules.test.ts",
-    "test:async": "node --test packages/async/tests/async.test.ts",
+    "test:async": "node --test packages/async/tests/async.test.ts packages/async/tests/channels-and-timers.test.ts",
     "test:parallel": "node --test packages/parallel/tests/parallel.test.ts",
     "test:queryable": "node --test packages/queryable/tests/queryable-sql.test.ts",
     "test:live": "node --test packages/live/tests/live-collection.test.ts packages/live/tests/live-fuzz.test.ts",
@@ -35,6 +35,7 @@
     "typecheck:budget": "tsc -p packages/core/tsconfig.type-tests-bridge.json --noEmit --extendedDiagnostics",
     "pack:check": "npm run build && npm pack --dry-run --workspaces --cache .context_cache/npm-cache",
     "pack:verify": "npm run build && node scripts/verify-tarballs.mjs",
+    "verify:tree-shaking": "npm run build && node scripts/verify-tree-shaking.mjs",
     "check:workspace": "node scripts/check-workspace-consistency.mjs",
     "check:sensitive": "node scripts/check-sensitive-invariants.mjs",
     "hooks:install": "git config core.hooksPath .githooks",
@@ -42,9 +43,12 @@
     "bench:live": "node packages/live/tests/live-bench.ts"
   },
   "devDependencies": {
+    "@arethetypeswrong/cli": "^0.18.6",
     "@types/node": "^26.6.12",
     "@typescript-eslint/parser": "^8.76.0",
+    "esbuild": "^0.28.2",
     "eslint": "^10.17.0",
+    "publint": "^0.3.25",
     "typescript": "^6.0.3"
   }
 }

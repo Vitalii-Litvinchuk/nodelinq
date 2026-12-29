@@ -66,6 +66,13 @@ function checkPrototypeAndSyntaxInvariants() {
       if (/^\s*(?:export\s+)?namespace\s+[A-Za-z_]/m.test(cleaned)) {
         failures.push(`${rel}: TypeScript namespace violates erasableSyntaxOnly`);
       }
+      const withoutProxyNullTarget = cleaned.replace(/\bnew\s+Proxy\s*\(\s*Object\.create\s*\(\s*null\s*\)/g, 'new Proxy({}');
+      if (/\bObject\.create\s*\(\s*null\s*\)|__proto__\s*:/.test(withoutProxyNullTarget)) {
+        failures.push(`${rel}: null-prototype dictionaries are forbidden on hot paths (preserve V8 Hidden Classes)`);
+      }
+      if (/^\s*(?:await\s+)?using\s+[A-Za-z_$[{]/m.test(cleaned)) {
+        failures.push(`${rel}: explicit "using" syntax is forbidden in package sources (keep zero __addDisposableResource downlevel emit)`);
+      }
     }
   }
 

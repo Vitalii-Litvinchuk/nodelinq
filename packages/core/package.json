@@ -1,6 +1,6 @@
 {
   "name": "@nodelinq/core",
-  "version": "0.3.0",
+  "version": "0.4.0",
   "description": "Shape-preserving, lazy, zero-dependency LINQ for Node.js 22+ with opt-in .$ and asEnumerable() bridge.",
   "license": "MIT",
   "type": "module",
@@ -33,6 +33,27 @@
     "./bridge-linq": {
       "types": "./dist/bridge/bridge-linq-globals.d.ts",
       "default": "./dist/bridge/bridge-linq.js"
+    },
+    "./collections/ring-buffer": {
+      "types": "./dist/collections/ring-buffer/index.d.ts",
+      "module-sync": "./dist/collections/ring-buffer/index.js",
+      "import": "./dist/collections/ring-buffer/index.js",
+      "default": "./dist/collections/ring-buffer/index.js"
+    },
+    "./time": {
+      "types": "./dist/time/node.d.ts",
+      "browser": "./dist/time/browser.js",
+      "node": {
+        "module-sync": "./dist/time/node.js",
+        "import": "./dist/time/node.js"
+      },
+      "default": "./dist/time/browser.js"
+    },
+    "./time/testing": {
+      "types": "./dist/time/testing/index.d.ts",
+      "module-sync": "./dist/time/testing/index.js",
+      "import": "./dist/time/testing/index.js",
+      "default": "./dist/time/testing/index.js"
     },
     "./package.json": "./package.json"
   },

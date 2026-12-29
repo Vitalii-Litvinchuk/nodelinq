@@ -1,6 +1,6 @@
 {
   "name": "@nodelinq/queryable",
-  "version": "0.3.0",
+  "version": "0.4.0",
   "description": "Type-safe Column Proxy SQL Pushdown query builder for Node.js 22+ with zero native dependencies and Kysely / Drizzle adapters.",
   "license": "MIT",
   "type": "module",
@@ -18,7 +18,7 @@
     "url": "https://github.com/Vitalii-Litvinchuk/nodelinq/issues"
   },
   "dependencies": {
-    "@nodelinq/core": "0.3.0"
+    "@nodelinq/core": "0.4.0"
   },
   "peerDependencies": {
     "drizzle-orm": ">=0.40.0",

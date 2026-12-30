@@ -4,14 +4,34 @@ ROOT_DIR="$(git rev-parse --show-toplevel)"
 node "$ROOT_DIR/scripts/check-workspace-consistency.mjs" || exit 1
 node "$ROOT_DIR/scripts/check-sensitive-invariants.mjs" || exit 1
 
+DF_ANCHORS="$HOME/.gemini/config/plugins/dark-factory/scripts/check_decision_anchors.js"
+if [ -f "$DF_ANCHORS" ] && [ -d "$ROOT_DIR/docs/decisions" ]; then
+  node --no-warnings "$DF_ANCHORS" "$ROOT_DIR" >/dev/null || {
+    echo "ERROR: Decision Record anchor drift detected. Run check_decision_anchors.js." >&2
+    exit 1
+  }
+fi
+
 STAGED=$(git diff --cached --name-only --diff-filter=ACM)
 
-if echo "$STAGED" | grep -qE '^packages/(core|grid|eslint-plugin|live)/'; then
+if echo "$STAGED" | grep -qE '^packages/(core|grid|eslint-plugin|live|async|parallel|queryable)/'; then
   npm --prefix "$ROOT_DIR" run build || exit 1
 fi
 
 if echo "$STAGED" | grep -qE '^packages/core/'; then
   npm --prefix "$ROOT_DIR" run test:core || exit 1
+fi
+
+if echo "$STAGED" | grep -qE '^packages/async/'; then
+  npm --prefix "$ROOT_DIR" run test:async || exit 1
+fi
+
+if echo "$STAGED" | grep -qE '^packages/parallel/'; then
+  npm --prefix "$ROOT_DIR" run test:parallel || exit 1
+fi
+
+if echo "$STAGED" | grep -qE '^packages/queryable/'; then
+  npm --prefix "$ROOT_DIR" run test:queryable || exit 1
 fi
 
 if echo "$STAGED" | grep -qE '^packages/grid/'; then

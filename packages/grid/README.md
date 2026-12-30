@@ -90,3 +90,13 @@ const parsed = parseClipboardPayload({ text: 'id,customer\n2,"Alan Turing"' });
 - **`StagingOverlay` Unit of Work**: cell-level `{ before, after }` deltas, inverse `undo()` / `redo()`, atomic batch-paste undo, HTTP `207` partial commit reconciliation (`applyPartialCommit`), and 3-way `rebaseOverBase()`.
 - **Base-62 fractional indexing**: `generateKeyBetween`, `generateNKeysBetween`, `compareRankedRows`, and `needsRebalance`.
 - **Smart `Ctrl+V` clipboard parser & sanitizer**: JSON/NDJSON, Excel/Google Sheets HTML tables (`data-sheets-value` preservation), RFC 4180 CSV/TSV with BOM and `sep=`, OWASP `CWE-1236` formula injection detection (`neutralizeFormulaCell`), US/EU number inference, and optional Standard Schema v1 validation.
+- **DI container & read-only context traps**: `createGridContainer()`, `createLiveSourceAdapter()`, and `createReadOnlyContextTrap()` (`GridRenderMutationError` in dev mode).
+
+## Tree-Shakeable Subpaths
+
+Import only the clipboard parser or fractional indexing utilities without pulling the pipeline kernel:
+
+```ts
+import { parseClipboardPayload } from '@nodelinq/grid/clipboard';
+import { generateKeyBetween } from '@nodelinq/grid/fractional';
+```

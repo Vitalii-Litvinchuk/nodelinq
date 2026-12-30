@@ -3,6 +3,7 @@
  * Installs exactly two named, non-enumerable, configurable properties
  * (`asEnumerable` and `$` or `.linq`) on built-in collection prototypes.
  * Never modifies indexed properties, Symbol.iterator, constructor, or Symbol.species.
+ * @decision DR-001
  */
 
 import { BRIDGE_CONFIG, ConflictPolicy, MESSAGES } from '../config/linq.config.ts';

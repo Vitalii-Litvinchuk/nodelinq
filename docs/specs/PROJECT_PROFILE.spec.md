@@ -1,23 +1,17 @@
 # Паспорт проєкту (`PROJECT_PROFILE.spec.md`)
 
-- **Origin**: `Greenfield`
+- **Origin**: `PreExisting`
 - **InheritanceMode**: `StrictCanonical`
-- **Runtime**: `Node.js >= 24 (native type stripping, erasableSyntaxOnly: true)`
-- **Dependencies**: `0 runtime dependencies`
-- **Language Policy**: `Source code, JSDoc, error messages, and README.md in English; internal docs in Ukrainian`
+- **Runtime**: `Node.js >= 22.0.0 (native type stripping, erasableSyntaxOnly: true) + Browser ESM`
+- **Dependencies**: `0 runtime dependencies у @nodelinq/core і @nodelinq/eslint-plugin; однонапрямлена залежність async/parallel/queryable/live/grid -> @nodelinq/core`
+- **Language Policy**: `Source code, JSDoc, error messages, tests, skills, and READMEs in English; internal docs in Ukrainian`
 
-## Архітектура (Flat-Star DAG)
-```
-CompositionRoot (src/core/index.ts, src/core/sequence.ts, src/bridge/bridge.ts, src/bridge/bridge-linq.ts)
-  ├── Atom (src/core/source-dispatcher.ts)
-  ├── Atom (src/core/stage-optimizer.ts)
-  ├── Atom (src/core/pipeline-runner.ts)
-  ├── Atom (src/core/sequence-sinks.ts)
-  ├── Atom (src/core/ordered-sort.ts)
-  ├── Atom (src/core/hash-lookup.ts)
-  ├── Adapter (src/bridge/bridge-installer.ts)
-  ├── Config (src/config/linq.config.ts)
-  └── Contract (src/contracts/linq.types.ts, src/bridge/bridge.d.ts)
-```
-
-Жоден `Atom` не імпортує інший `Atom` — усі вони спілкуються через `Contract` і `Config` під координацією `CompositionRoot`.
+## Архітектура монорепозиторію (7 пакетів + 2 samples)
+- `packages/core`: LINQ `Seq<T, S>`, `./bridge*`, `./collections/{ring-buffer,priority-queue,frozen}`, `./search/values`, `./time`, `./time/testing`
+- `packages/async`: `AsyncSeq<T, S>`, `./register`, `./bridge*`, `./channels`, `./channels/prioritized`, `./timers`, `./rate-limiting`, `./resilience`, `./dataflow`
+- `packages/parallel`: worker-pool PLINQ, `./register`, `./search-simd` (Wasm SIMD v128), `./dataflow-workers` (статичні ESM воркери)
+- `packages/queryable`: type-safe SQL Pushdown (`sqlite`/`postgres`) + `./kysely`, `./drizzle`
+- `packages/live`: B-Tree O(log N) інкрементальні колекції + `./channels-bridge`
+- `packages/grid`: headless DI-конвеєр гріда, `StagingOverlay`, fractional indexing, `./clipboard`, `./fractional`
+- `packages/eslint-plugin`: 18 правил (`lossy-*`, `configs.grid`, `configs.tree-shaking`, `configs.strict-type-checked`) + `./browser`
+- `samples/studio` & `samples/orms`: Solid 2.0 клієнтська вітрина та крос-ДБ SQLite/PostgreSQL бенчмарк-стенд

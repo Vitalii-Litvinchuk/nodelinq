@@ -9,8 +9,18 @@ fi
 
 node "$ROOT_DIR/scripts/check-workspace-consistency.mjs" || exit 1
 node "$ROOT_DIR/scripts/check-sensitive-invariants.mjs" || exit 1
+
+DF_ANCHORS="$HOME/.gemini/config/plugins/dark-factory/scripts/check_decision_anchors.js"
+if [ -f "$DF_ANCHORS" ] && [ -d "$ROOT_DIR/docs/decisions" ]; then
+  node --no-warnings "$DF_ANCHORS" "$ROOT_DIR" >/dev/null || {
+    echo "ERROR: Decision Record anchor drift detected. Run check_decision_anchors.js." >&2
+    exit 1
+  }
+fi
+
 npm --prefix "$ROOT_DIR" run typecheck || exit 1
 npm --prefix "$ROOT_DIR" test || exit 1
+npm --prefix "$ROOT_DIR" run verify:tree-shaking || exit 1
 npm --prefix "$ROOT_DIR/samples/studio" run typecheck || exit 1
 
 exit 0

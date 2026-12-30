@@ -6,16 +6,20 @@
  * 2. Zero-Retention side-effect test via `esbuild`: bare `import '<pkg/subpath>';` -> 0 bytes.
  * 3. Forbidden Module Cross-Isolation matrix via `esbuild` metafile.
  * 4. Min+Gzip bundle size budgets and absence of `tslib` / `__using` / `Object.create(null)` in `dist/`.
+ * @decision DR-004
  */
 
 import assert from 'node:assert/strict';
-import { execFileSync } from 'node:child_process';
+import { execFile as execFileCb, execFileSync } from 'node:child_process';
 import { mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { promisify } from 'node:util';
 import { gzipSync } from 'node:zlib';
 import * as esbuild from 'esbuild';
+
+const execFile = promisify(execFileCb);
 
 const ROOT_DIR = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const NPM_BIN = process.platform === 'win32' ? 'npm.cmd' : 'npm';
@@ -23,39 +27,37 @@ const PUBLINT_BIN = resolve(ROOT_DIR, 'node_modules', 'publint', 'src', 'cli.js'
 const ATTW_BIN = resolve(ROOT_DIR, 'node_modules', '@arethetypeswrong', 'cli', 'dist', 'index.js');
 
 async function verifyTarballWithPublintAndAttw(tgzPath, pkgName) {
-  execFileSync(process.execPath, [PUBLINT_BIN, tgzPath, '--strict'], {
-    cwd: ROOT_DIR,
-    stdio: 'pipe',
-  });
-  execFileSync(process.execPath, [ATTW_BIN, tgzPath, '--profile', 'esm-only'], {
-    cwd: ROOT_DIR,
-    stdio: 'pipe',
-  });
+  await Promise.all([
+    execFile(process.execPath, [PUBLINT_BIN, tgzPath, '--strict'], { cwd: ROOT_DIR }),
+    execFile(process.execPath, [ATTW_BIN, tgzPath, '--profile', 'esm-only'], { cwd: ROOT_DIR }),
+  ]);
   return pkgName;
 }
 
 async function verifyZeroRetention(consumerDir, subpaths) {
-  for (const spec of subpaths) {
-    const entryFile = join(consumerDir, `zr-${spec.replace(/[^a-z0-9]/gi, '_')}.mjs`);
-    writeFileSync(entryFile, `import '${spec}';\n`, 'utf8');
-    const isNodeOnly = spec.startsWith('@nodelinq/parallel') || spec.startsWith('@nodelinq/eslint-plugin');
-    const result = await esbuild.build({
-      entryPoints: [entryFile],
-      bundle: true,
-      minify: true,
-      format: 'esm',
-      platform: isNodeOnly ? 'node' : 'browser',
-      external: ['node:*'],
-      write: false,
-      logLevel: 'silent',
-    });
-    const out = result.outputFiles[0].text.trim();
-    assert.equal(
-      out.length,
-      0,
-      `Zero-Retention failed for "${spec}": expected 0 bytes, got ${String(out.length)} bytes (${out.slice(0, 140)})`,
-    );
-  }
+  await Promise.all(
+    subpaths.map(async (spec) => {
+      const entryFile = join(consumerDir, `zr-${spec.replace(/[^a-z0-9]/gi, '_')}.mjs`);
+      writeFileSync(entryFile, `import '${spec}';\n`, 'utf8');
+      const isNodeOnly = spec.startsWith('@nodelinq/parallel') || spec.startsWith('@nodelinq/eslint-plugin');
+      const result = await esbuild.build({
+        entryPoints: [entryFile],
+        bundle: true,
+        minify: true,
+        format: 'esm',
+        platform: isNodeOnly ? 'node' : 'browser',
+        external: ['node:*'],
+        write: false,
+        logLevel: 'silent',
+      });
+      const out = result.outputFiles[0].text.trim();
+      assert.equal(
+        out.length,
+        0,
+        `Zero-Retention failed for "${spec}": expected 0 bytes, got ${String(out.length)} bytes (${out.slice(0, 140)})`,
+      );
+    }),
+  );
   console.log(`[PASS] Zero-Retention verified across ${String(subpaths.length)} pure entry points (0 bytes retained).`);
 }
 
@@ -154,38 +156,39 @@ async function verifyCrossIsolationAndBudgets(consumerDir) {
     },
   ];
 
-  const telemetry = [];
-  for (const c of cases) {
-    const file = join(consumerDir, `iso-${c.name.replace(/[^a-z0-9]/gi, '_')}.mjs`);
-    writeFileSync(file, c.code, 'utf8');
-    const result = await esbuild.build({
-      entryPoints: [file],
-      bundle: true,
-      minify: true,
-      metafile: true,
-      format: 'esm',
-      platform: c.platform,
-      write: false,
-      logLevel: 'silent',
-    });
+  const telemetry = await Promise.all(
+    cases.map(async (c) => {
+      const file = join(consumerDir, `iso-${c.name.replace(/[^a-z0-9]/gi, '_')}.mjs`);
+      writeFileSync(file, c.code, 'utf8');
+      const result = await esbuild.build({
+        entryPoints: [file],
+        bundle: true,
+        minify: true,
+        metafile: true,
+        format: 'esm',
+        platform: c.platform,
+        write: false,
+        logLevel: 'silent',
+      });
 
-    const outKey = Object.keys(result.metafile.outputs)[0];
-    const inputs = Object.entries(result.metafile.outputs[outKey].inputs)
-      .filter(([, info]) => info.bytesInOutput > 0)
-      .map(([p]) => p.replaceAll('\\', '/'));
-    for (const banned of c.forbidden) {
-      const leak = inputs.find((inp) => inp.includes(banned));
-      assert.equal(leak, undefined, `Forbidden module "${banned}" leaked into "${c.name}": ${String(leak)}`);
-    }
+      const outKey = Object.keys(result.metafile.outputs)[0];
+      const inputs = Object.entries(result.metafile.outputs[outKey].inputs)
+        .filter(([, info]) => info.bytesInOutput > 0)
+        .map(([p]) => p.replaceAll('\\', '/'));
+      for (const banned of c.forbidden) {
+        const leak = inputs.find((inp) => inp.includes(banned));
+        assert.equal(leak, undefined, `Forbidden module "${banned}" leaked into "${c.name}": ${String(leak)}`);
+      }
 
-    const bytes = result.outputFiles[0].contents;
-    const gzipBytes = gzipSync(bytes).length;
-    assert.ok(
-      gzipBytes <= c.maxGzipBytes,
-      `Bundle budget exceeded for ${c.name}: ${String(gzipBytes)} B > ${String(c.maxGzipBytes)} B`,
-    );
-    telemetry.push(`${c.name}: ${String(bytes.length)} B min / ${String(gzipBytes)} B gz (cap ${String(c.maxGzipBytes)} B)`);
-  }
+      const bytes = result.outputFiles[0].contents;
+      const gzipBytes = gzipSync(bytes).length;
+      assert.ok(
+        gzipBytes <= c.maxGzipBytes,
+        `Bundle budget exceeded for ${c.name}: ${String(gzipBytes)} B > ${String(c.maxGzipBytes)} B`,
+      );
+      return `${c.name}: ${String(bytes.length)} B min / ${String(gzipBytes)} B gz (cap ${String(c.maxGzipBytes)} B)`;
+    }),
+  );
 
   console.log('[PASS] Forbidden-Module Matrix & Bundle Budgets OK:');
   for (const line of telemetry) {
@@ -233,12 +236,8 @@ async function main() {
       ? execFileSync('cmd.exe', ['/d', '/s', '/c', NPM_BIN, ...packArgs], { cwd: ROOT_DIR, encoding: 'utf8' })
       : execFileSync(NPM_BIN, packArgs, { cwd: ROOT_DIR, encoding: 'utf8' });
     const packs = JSON.parse(rawPack);
-    const tgzPaths = [];
-    for (const p of packs) {
-      const tgz = join(packDir, p.filename);
-      tgzPaths.push(tgz);
-      await verifyTarballWithPublintAndAttw(tgz, p.name);
-    }
+    const tgzPaths = packs.map((p) => join(packDir, p.filename));
+    await Promise.all(packs.map((p, idx) => verifyTarballWithPublintAndAttw(tgzPaths[idx], p.name)));
     console.log(`[PASS] publint (--strict) & attw (--profile esm-only) passed on all ${String(packs.length)} tarballs.`);
 
     writeFileSync(

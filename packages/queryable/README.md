@@ -35,8 +35,9 @@ const { sql, params } = plan.toSql('postgres');
 ## Safety Guarantees
 
 - Zero `Function.prototype.toString()` parsing and zero native binaries; lexical JS variables work directly as bound parameters (`$1`, `?`).
-- Strict identifier allowlist (`/^[A-Za-z_][A-Za-z0-9_]*$/`) on table names, column names, and aliases.
+- Strict identifier allowlist (`/^[A-Za-z_][A-Za-z0-9_]*$/`) on table names, column names, and aliases (`assertSafeIdentifier`).
 - `col.eq(null)` / `col.neq(null)` compile to `IS NULL` / `IS NOT NULL`; empty `in([])` / `notIn([])` compile to `1 = 0` / `1 = 1`.
+- Supports `groupBy` + `aggregate` (`count`, `sum`, `min`, `max`, `avg`), `orderBy` / `thenBy`, `skip` / `take`, and standalone `compileQueryPlan()`.
 - Drizzle adapter combines all filters into a single `.where(and(...))` call so `.$dynamic()` never silently overwrites predicates.
 
 ## Benchmarks

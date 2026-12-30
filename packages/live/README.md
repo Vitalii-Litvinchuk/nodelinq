@@ -34,7 +34,18 @@ orders.patch('ord-42', { riskScore: 0.97 }); // Updates index in O(log N)
 - **No hidden closure tracking**: external filters pass explicitly via `createLiveParam()` + `.withParam()`.
 - **Batch delta coalescing**: `insert + delete → noop`, `insert + update → insert`, `update + update → update`.
 - **Top-K window suppression**: mutating rows outside `[skip, skip + take)` triggers **0** listener calls and preserves the exact `snapshot()` reference.
+- **Incremental grouping & aggregation**: supports `countBy`, `groupBy` (`LiveGroupedView`), and `aggregateBy` over live collections.
 - **Deterministic disposal**: implements `[Symbol.dispose]()` (`using view = ...`) and `view.changes(signal)`.
+
+## Channel Bridge (`@nodelinq/live/channels-bridge`)
+
+Stream batches from any duck-typed readable channel directly into a `LiveCollection` (tree-shakeable subpath without coupling `@nodelinq/live` to `@nodelinq/async`):
+
+```ts
+import { fromChannelReader } from '@nodelinq/live/channels-bridge';
+
+using bridge = fromChannelReader(channel.reader, orders);
+```
 
 ## Verification & Benchmarks
 

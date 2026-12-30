@@ -3,6 +3,7 @@
  * Enforces runtime Domain checks, creates PACKED V8 arrays, returns lazy
  * iterators for IteratorShape, applies NumericPolicy, and emits one-time
  * dev-only NODELINQ_LOSSY_INTEGER warnings with zero production overhead.
+ * @decision DR-003
  */
 
 import {

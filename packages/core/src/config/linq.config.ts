@@ -1,6 +1,7 @@
 /**
  * Canonical configuration, closed-set enum objects (erasableSyntaxOnly-safe),
  * numeric bounds, and English message catalog for @nodelinq/core.
+ * @decision DR-002
  */
 
 /** Closed set of collection shapes preserved across a LINQ pipeline. */

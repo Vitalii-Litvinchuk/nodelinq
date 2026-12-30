@@ -2,7 +2,7 @@
 
 > Автоматично згенеровано детермінованим хуком `strict-code-architecture` (Stop-аудит). Не редагуйте вручну.
 
-- **Паспорт проєкту**: [PROJECT_PROFILE.spec.md](./PROJECT_PROFILE.spec.md) (`Origin: Greenfield` · `InheritanceMode: StrictCanonical`)
+- **Паспорт проєкту**: [PROJECT_PROFILE.spec.md](./PROJECT_PROFILE.spec.md) (`Origin: PreExisting` · `InheritanceMode: StrictCanonical`)
 
 | Вихідний файл | Дзеркальна специфікація | Роль (`FileRole`) | Задокументовані символи |
 | :--- | :--- | :--- | :--- |

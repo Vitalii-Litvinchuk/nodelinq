@@ -30,6 +30,7 @@ function collectSourceFiles(dir, out = []) {
   return out;
 }
 
+// @decision DR-001 @decision DR-002
 function checkPrototypeAndSyntaxInvariants() {
   const failures = [];
   const BRIDGE_CAPABLE_PACKAGES = new Set(['core', 'async', 'parallel']);

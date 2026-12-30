@@ -88,18 +88,31 @@ ints.$.select((x) => x * 1.5).numeric('throw').$; // throws NumericLossError on 
 
 Available policies: `'native' | 'truncate' | 'round' | 'floor' | 'ceil' | 'clamp' | 'throw'`.
 
+For narrow floating-point targets (`Float32Array`, `Float16Array`), pass `{ strictFloat: 'warn' | 'ignore' }` to `.to()` (emits `NODELINQ_LOSSY_FLOAT` in dev mode on overflow/underflow without mutating bits):
+
+```ts
+floats.$.to(Float32Array, { strictFloat: 'warn' });
+```
+
 Disable dev warnings globally via Node's standard flag:
 
 ```bash
-node --disable-warning=NODELINQ_LOSSY_INTEGER app.ts
+node --disable-warning=NODELINQ_LOSSY_INTEGER --disable-warning=NODELINQ_LOSSY_FLOAT app.ts
 ```
 
 ## Autonomous Subpath Primitives (Tree-Shakeable)
 
-Import directly without pulling the LINQ pipeline:
+Import directly without pulling the LINQ pipeline (`0` bytes retained when unused):
 
 ```ts
 import { createRingBuffer } from '@nodelinq/core/collections/ring-buffer';
+import { createPriorityQueue } from '@nodelinq/core/collections/priority-queue';
+import { createFrozenDictionary, createFrozenSet } from '@nodelinq/core/collections/frozen';
+import {
+  createByteSearchValues,
+  createCharSearchValues,
+  createStringSearchValues,
+} from '@nodelinq/core/search/values';
 import { getSystemTimeProvider, delay } from '@nodelinq/core/time';
 import { createFakeTimeProvider } from '@nodelinq/core/time/testing';
 ```

@@ -2,33 +2,37 @@
 
 - **Project**: `nodelinq`
 - **CompassStatus**: `Active`
-- **PrimaryUserAndWorkflow**: `JS/TS Node.js developers writing readable, lazy, shape-preserving LINQ pipelines over built-in collections via core $() or opt-in .$ / asEnumerable() bridge`
+- **PrimaryUserAndWorkflow**: `JS/TS Node.js 22+ and browser developers using shape-preserving lazy LINQ pipelines, autonomous zero-retention .NET primitives, SQL query pushdown, incremental live views, and headless Data Grid state without default prototype mutation`
 
 ## 1. Мета та Задумка Проєкту (North Star)
-Open-source zero-dependency бібліотека `@nodelinq/core` для Node.js 24+, що надає канонічний LINQ-фасад зі збереженням форми колекції (Constrained Shape-Preserving LINQ): перший `.$` піднімає колекцію в лінивий `Seq<T, S>`, оператори виконуються в одному злитому push-циклі, другий `.$` повертає результат у вихідну форму без `toArray()`. Код, JSDoc, помилки та `README.md` ведуться англійською мовою для відкритого доступу.
+Відкритий 7-пакетний монорепозиторій `@nodelinq/*` (`core`, `async`, `parallel`, `queryable`, `live`, `grid`, `eslint-plugin`) із вітриною `samples/studio` та бенчмарками `samples/orms` для **Node.js >= 22.0.0** і браузерів (`erasableSyntaxOnly: true`). Ядро поєднує типозберігаючий конвеєр `Seq<T, S>` (`$` / `asEnumerable`), ізольовані subpath-примітиви Waves 1–5 (`RingBuffer`, `PriorityQueue`, `FrozenDictionary`/`Set`, `SearchValues`, `TimeProvider`/`FakeTimeProvider`, `Channels`, `PeriodicTimer`, `RateLimiting`, `Resilience`, `Dataflow`, Wasm SIMD `search-simd`, статичні ESM `dataflow-workers`) і статичний ESLint/Oxlint контроль без жодних runtime-залежностей ядра.
 
 ## 2. Наскрізні Політики Адаптивності та Контролю Користувача
-- **Недеструктивність**: вихідна колекція ніколи не мутується; другий `.$` завжди повертає новий екземпляр (для незмінних рядків — еквівалентний рядок).
-- **Явність змін**: форма не деградує неявно (зміна тільки через `.as()` / `.to()`); одиниця обходу рядка за замовчуванням `code-point`, змінюється через `asEnumerable({ unit })`.
-- **Безпека глобального скоупу**: core не чіпає прототипи; міст (`./bridge`, `./bridge-linq`) вмикається явно кінцевим застосунком і ніколи не перезаписує нативні властивості.
-- **Прозорість втрати точності**: цілочисельні форми зберігають нативну семантику, але сигналізують через dev-попередження `NODELINQ_LOSSY_INTEGER`, hover-JSDoc і підтримують явну політику `.numeric(...)`.
+- **Нульова неявна мутація**: кореневі експорти не чіпають прототипи JS; мости (`./bridge`, `./bridge-linq`, `./register`) вмикаються строго opt-in.
+- **Збереження форми та явність кастів**: форма колекції зберігається через `.to()` / `.as()` / другий `.$`, одиниця тексту перемикається явно через `{ unit }`.
+- **Чесна числова діагностика**: втрата точності в цілих і вузьких float-формах сигналізується dev-попередженнями (`NODELINQ_LOSSY_INTEGER`, `strictFloat`) або `.numeric('throw')` без прихованого спотворення даних.
+- **Гранулярний tree-shaking**: автономні підшляхи гарантують `0` байт Zero-Retention, умови `node`/`browser` і `0` байт міжпакетної зв'язності через структурні duck-type контракти.
 
 ## 3. Спільні Опорні Механізми та Шви Перевикористання (Platform Seams)
 | Seam | Canonical Path / Contract | Consumers | Safe Default |
 | :--- | :--- | :--- | :--- |
-| Contracts & Shapes | `src/contracts/linq.types.ts` (`ShapeDescriptor`, `PipelineStage`, `Seq`) | Усі `Atom` і `CompositionRoot` | `erasableSyntaxOnly: true` |
-| Config & Messages | `src/config/linq.config.ts` (`MESSAGES`, `NUMERIC_RANGES`, `BRIDGE_CONFIG`) | `Atom`s, `bridge-installer`, `sequence-sinks` | Англійські повідомлення, zero magic literals |
-| Source Dispatch | `src/core/source-dispatcher.ts` (`detectShape`, `createSourceReader`) | `sequence.ts`, `index.ts` | Live view для Array, single-use guard для Iterator |
-| Pipeline Engine | `src/core/stage-optimizer.ts`, `src/core/pipeline-runner.ts` | `sequence.ts` | Злитий push-цикл `forEachWhile` + lazy pull |
-| Materialization Sinks | `src/core/sequence-sinks.ts` (`lowerToShape`) | `sequence.ts` | PACKED `[]`+`push`, dev-only lossy warning |
-| Opt-in Bridge | `src/bridge/bridge-installer.ts` (`installBridge`, `uninstallBridge`) | `bridge.ts`, `bridge-linq.ts` | `onConflict: 'warn'`, setter shadowing |
+| Core Contracts & Shapes | `packages/core/src/contracts/linq.types.ts` | Усі 7 `@nodelinq/*` пакетів | `erasableSyntaxOnly: true` |
+| Time & Disposal Seam | `packages/core/src/time/{contracts.ts,node.ts,browser.ts}` (`TimeProviderLike`, `DISPOSE_SYMBOL`) | `async/timers`, `async/rate-limiting`, `async/resilience`, `live/channels-bridge`, `parallel/dataflow-workers` | Лінивий `getSystemTimeProvider()`, `FakeTimeProvider` карантинний |
+| Collections & Search | `packages/core/src/{collections,search}/**` (`RingBuffer`, `PriorityQueue`, `Frozen*`, `SearchValues`) | `async/channels`, `async/rate-limiting`, `async/dataflow`, `parallel/search-simd` | V8 fast-properties (`Object.setPrototypeOf`), 0 `Object.create(null)` на гарячих шляхах |
+| Async Primitives & 2PC | `packages/async/src/{channels,timers,rate-limiting,resilience,dataflow}/**` | Користувачі, `live/channels-bridge`, `parallel/dataflow-workers` | WeakMap `AbortHub`, static ESM / 0 `eval`, node/browser split |
+| SQL Pushdown & Live | `packages/queryable/src/**`, `packages/live/src/**` | `samples/orms`, `samples/studio`, `packages/grid` | Zero native deps, parameterized SQL, B-Tree O(log N) deltas |
+| Headless Grid & UI Studio | `packages/grid/src/**`, `samples/studio/src/**` | `samples/studio`, `@nodelinq/eslint-plugin` (`configs.grid`) | Sealed DI Read/Write pipeline, `StagingOverlay` |
+| Static & Bundle Gates | `packages/eslint-plugin/src/**`, `scripts/{verify-tree-shaking.mjs,check-sensitive-invariants.mjs}` | CI, `.githooks/*` | `publint --strict`, `attw`, Zero-Retention 23 entry points |
 
 ## 4. Заборонені Компроміси (Анти-мусорні Червоні Лінії)
-- Не змінювати прототипи в `@nodelinq/core` (тільки в `./bridge` / `./bridge-linq`).
-- Не торкатися індексних властивостей, `Symbol.iterator`, `constructor`, `Symbol.species` та не наслідувати `class extends Array`.
-- Не використовувати `new Array(n)` для динамічних `Array`-результатів (пастка `HOLEY_ELEMENTS`).
-- Не допускати неперевіреної втрати `Domain` або мовчазного повторного обходу спожитого `Iterator`.
-- Не використовувати синтаксис поза `erasableSyntaxOnly: true` (жодних `enum`, parameter properties, runtime `namespace`).
+- Не змінювати прототипи в кореневих експортах (`@nodelinq/grid` взагалі без мостів).
+- Не порушувати V8-протектори (`Symbol.iterator`, `Symbol.species`, `constructor`, індексні властивості) та не наслідувати `Array`.
+- Не використовувати `enum`, `namespace`, parameter properties або синтаксис `using` всередині `packages/*/src/` (`tslib` заборонено).
+- Не повертати `eval: true` або `new Function()` у `dataflow-workers`, `search-simd` чи браузерні точки входу.
+- Не трекати `docs/factory/` чи `.context_cache/` у Git та не включати `src/`, `tests/`, `docs/` в опубліковані npm тарболи.
 
 ## 5. Журнал Ключових Напрямкових Рішень та Змін Курсу
-- **2026-12-19**: Затверджено план v2.1: Constrained shape-preserving `.$`, `Set -> Set`, лінивий `Iterator`, `code-point` за замовчуванням, нативна семантика цілочисельних форм із 4-рівневим попередженням та англомовним open-source кодом/README.
+- **2026-12-19**: Затверджено ядро `@nodelinq/core` (v2.1): Constrained shape-preserving `.$`, opt-in `./bridge`, `.numeric(...)`.
+- **2026-12-24**: Додано монорепозиторій (`async`, `parallel`, `queryable`, `live`, `grid`, `eslint-plugin`) та вітрину `samples/studio` (Solid 2.0 + Vite 8 + `sql.js`).
+- **2026-12-29**: Понижено мін-таргет до Node.js `>= 22.0.0`, завершено Waves 1–5 автономних .NET-примітивів (`v0.4.0`) із `publint`/`attw`/Zero-Retention гейтом.
+- **2026-12-30**: Синхронізовано потік репозиторію з `dark-factory` v3.0.0 (3-Plane AgentRoot, Decision Records `DR-001..DR-004`, BaselineSnapshot, pre-commit для всіх 7 пакетів).

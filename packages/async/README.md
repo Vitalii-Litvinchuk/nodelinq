@@ -49,7 +49,7 @@ import { createBufferBlock, createActionBlock } from '@nodelinq/async/dataflow';
 const ch = createBoundedChannel<string>(16, { fullMode: 'wait' });
 const timer = createPeriodicTimer(250);
 const limiter = createTokenBucketRateLimiter({ tokenLimit: 20, tokensPerPeriod: 5, replenishmentPeriodMs: 1000 });
-const pipeline = createResiliencePipeline([retry({ maxRetryAttempts: 3 }), timeout({ timeoutMs: 2000 })]);
+const pipeline = createResiliencePipeline(retry({ maxRetryAttempts: 3 }), timeout({ timeoutMs: 2000 }));
 const buf = createBufferBlock<number>();
 buf.linkTo(createActionBlock((n) => console.log(n)));
 ```

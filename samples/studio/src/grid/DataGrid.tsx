@@ -38,16 +38,17 @@ export interface GridColumn<TRow extends object> extends ColumnDef<TRow> {
   readonly selectTrigger?: SelectTriggerMode;
 }
 
+export type RowOrigin = 'ghost' | 'real';
+export type RowSyncState = 'clean' | 'created' | 'dirty' | 'deleted' | 'pending';
+export type ErrorSimulationMode = 'normal' | 'partial-207';
+
 export interface GridRowItem<TRow extends object> {
   readonly key: string;
   readonly id: RowId;
   readonly rank: string;
-  readonly isGhost: boolean;
+  readonly origin: RowOrigin;
   readonly data: DeepReadonly<TRow>;
-  readonly isCreated: boolean;
-  readonly isDirty: boolean;
-  readonly isDeleted: boolean;
-  readonly isPending: boolean;
+  readonly syncState: RowSyncState;
   readonly errorMessage: string | null;
 }
 
@@ -59,8 +60,8 @@ export interface DataGridProps<TRow extends object> {
   readonly schema?: StandardSchemaV1<TRow>;
   readonly selectTrigger?: SelectTriggerMode;
   readonly renderPreview?: (row: TRow) => SolidElement;
-  readonly simulatePartialError?: () => boolean;
-  readonly onTogglePartialError?: (next: boolean) => void;
+  readonly errorSimulationMode?: () => ErrorSimulationMode;
+  readonly onErrorSimulationModeChange?: (mode: ErrorSimulationMode) => void;
 }
 
 const GridDIContext = createContext<GridDIContainer<object> | null>(null);
@@ -252,27 +253,30 @@ export function DataGrid<TRow extends object>(props: DataGridProps<TRow>) {
           key: GHOST_KEY,
           id: GHOST_KEY,
           rank: '',
-          isGhost: true,
+          origin: 'ghost',
           data: ghostDraft() as unknown as DeepReadonly<TRow>,
-          isCreated: false,
-          isDirty: false,
-          isDeleted: false,
-          isPending: false,
+          syncState: 'clean',
           errorMessage: null,
         },
       ];
 
       for (const rv of filtered) {
+        const syncState: RowSyncState = rv.isStagedDeleted
+          ? 'deleted'
+          : rv.isStagedNew
+            ? 'created'
+            : rv.isPending
+              ? 'pending'
+              : rv.isDirty
+                ? 'dirty'
+                : 'clean';
         items.push({
           key: `row:${String(rv.id)}`,
           id: rv.id,
           rank: rv.rank,
-          isGhost: false,
+          origin: 'real',
           data: rv.data,
-          isCreated: rv.isStagedNew,
-          isDirty: rv.isDirty,
-          isDeleted: rv.isStagedDeleted,
-          isPending: rv.isPending,
+          syncState,
           errorMessage: rv.validationError ?? null,
         });
       }
@@ -359,7 +363,7 @@ export function DataGrid<TRow extends object>(props: DataGridProps<TRow>) {
           : String(raw || (isOptionCol ? col.options![0]! : ''));
     }
     if (!hasMeaningful) return;
-    const firstNonGhost = projected.rows.find((r) => !r.isGhost);
+    const firstNonGhost = projected.rows.find((r) => r.origin === 'real');
     const rank = generateKeyBetween(null, firstNonGhost?.rank ?? null, false);
     void props.engine.enqueueWrite([{ kind: 'create', row: rowObj as TRow, rank }]);
     setGhostDraft(createGhostDraft(props.columns));
@@ -367,7 +371,7 @@ export function DataGrid<TRow extends object>(props: DataGridProps<TRow>) {
   };
 
   const beginInlineEdit = (row: GridRowItem<TRow>, col: GridColumn<TRow>) => {
-    if (row.isGhost || col.editable === false || row.isDeleted) return;
+    if (row.origin === 'ghost' || col.editable === false || row.syncState === 'deleted') return;
     if (col.options !== undefined && col.options.length > 0 && effectiveSelectTrigger(col) === 'instant') {
       return;
     }
@@ -407,7 +411,7 @@ export function DataGrid<TRow extends object>(props: DataGridProps<TRow>) {
     }
     if (rawId === undefined) return;
     const row = projected.rows.find((r) => String(r.id) === rawId);
-    if (!row || row.isGhost) return;
+    if (!row || row.origin === 'ghost') return;
 
     if (act === 'delete') {
       void props.engine.enqueueWrite([{ kind: 'delete', rowId: row.id }]);
@@ -431,12 +435,12 @@ export function DataGrid<TRow extends object>(props: DataGridProps<TRow>) {
     else if (ev.key === 'ArrowUp') nextRow = Math.max(0, rowIdx - 1);
     else if (ev.key === 'ArrowRight') nextCol = Math.min(maxCol, colIdx + 1);
     else if (ev.key === 'ArrowLeft') nextCol = Math.max(0, colIdx - 1);
-    else if (ev.key === 'Enter' && !row.isGhost) {
+    else if (ev.key === 'Enter' && row.origin === 'real') {
       const col = props.columns[colIdx];
       if (col) beginInlineEdit(row, col);
       return;
-    } else if (ev.key === 'Delete' && !row.isGhost) {
-      void props.engine.enqueueWrite([{ kind: row.isDeleted ? 'restore' : 'delete', rowId: row.id }]);
+    } else if (ev.key === 'Delete' && row.origin === 'real') {
+      void props.engine.enqueueWrite([{ kind: row.syncState === 'deleted' ? 'restore' : 'delete', rowId: row.id }]);
       return;
     } else {
       return;
@@ -471,13 +475,13 @@ export function DataGrid<TRow extends object>(props: DataGridProps<TRow>) {
               value={searchFilter()}
               onInput={(e) => setSearchFilter(e.currentTarget.value)}
             />
-            <Show when={props.onTogglePartialError}>
-              {(toggle) => (
+            <Show when={props.onErrorSimulationModeChange}>
+              {(onChangeMode) => (
                 <label style={{ display: 'inline-flex', 'align-items': 'center', gap: '6px', 'font-size': '12px' }}>
                   <input
                     type="checkbox"
-                    checked={props.simulatePartialError?.() ?? false}
-                    onChange={(e) => toggle()(e.currentTarget.checked)}
+                    checked={(props.errorSimulationMode?.() ?? 'normal') === 'partial-207'}
+                    onChange={(e) => onChangeMode()(e.currentTarget.checked ? 'partial-207' : 'normal')}
                   />
                   Simulate HTTP 207 partial error
                 </label>
@@ -548,15 +552,15 @@ export function DataGrid<TRow extends object>(props: DataGridProps<TRow>) {
             <div class="dg-header-cell" role="columnheader">
               <span>#</span>
             </div>
-            <For each={props.columns}>
+            <For each={props.columns} keyed={(col) => col.id}>
               {(col) => (
                 <div
                   role="columnheader"
-                  class={`dg-header-cell ${col.priority === 'secondary' ? 'dg-col-secondary' : col.priority === 'tertiary' ? 'dg-col-tertiary' : ''}`}
+                  class={`dg-header-cell ${col().priority === 'secondary' ? 'dg-col-secondary' : col().priority === 'tertiary' ? 'dg-col-tertiary' : ''}`}
                 >
-                  <button type="button" class="dg-sort-btn" onClick={() => toggleSort(col.id)}>
-                    <span>{col.label}</span>
-                    <Show when={sortCol() === col.id}>
+                  <button type="button" class="dg-sort-btn" onClick={() => toggleSort(col().id)}>
+                    <span>{col().label}</span>
+                    <Show when={sortCol() === col().id}>
                       <span>{sortDir() === 'asc' ? '↑' : '↓'}</span>
                     </Show>
                   </button>
@@ -598,9 +602,9 @@ export function DataGrid<TRow extends object>(props: DataGridProps<TRow>) {
                           style={rowStyle()}
                           data-index={rowIdx()}
                           data-row-id={String(r().id)}
-                          data-ghost={r().isGhost ? 'true' : 'false'}
-                          data-dirty={r().isDirty || r().isCreated ? 'true' : 'false'}
-                          data-deleted={r().isDeleted ? 'true' : 'false'}
+                          data-ghost={r().origin === 'ghost' ? 'true' : 'false'}
+                          data-dirty={r().syncState === 'dirty' || r().syncState === 'created' ? 'true' : 'false'}
+                          data-deleted={r().syncState === 'deleted' ? 'true' : 'false'}
                           data-error={r().errorMessage !== null ? 'true' : 'false'}
                           data-dragging={dnd.activeDragId() === r().id ? 'true' : 'false'}
                           data-drop-before={dnd.dropTargetId() === r().id && dnd.dropPosition() === 'before' ? 'true' : 'false'}
@@ -609,7 +613,7 @@ export function DataGrid<TRow extends object>(props: DataGridProps<TRow>) {
                         >
                           <div class="dg-cell" role="gridcell">
                             <Show
-                              when={!r().isGhost}
+                              when={r().origin === 'real'}
                               fallback={<span class="dg-badge dg-badge-accent">+</span>}
                             >
                               <div style={{ display: 'flex', 'align-items': 'center', gap: '4px' }}>
@@ -635,49 +639,49 @@ export function DataGrid<TRow extends object>(props: DataGridProps<TRow>) {
                             </Show>
                           </div>
 
-                          <For each={props.columns}>
+                          <For each={props.columns} keyed={(col) => col.id}>
                             {(col, colIdx) => {
                               const isEditing = () => {
                                 const ed = editingCell();
-                                return !r().isGhost && ed !== null && ed.rowId === r().id && ed.colId === col.id;
+                                return r().origin === 'real' && ed !== null && ed.rowId === r().id && ed.colId === col().id;
                               };
-                              const val = () => readCellRaw(r().data, col.id);
+                              const val = () => readCellRaw(r().data, col().id);
 
                               return (
                                 <div
                                   role="gridcell"
-                                  class={`dg-cell ${col.type === 'number' ? 'dg-cell-num' : ''} ${col.priority === 'secondary' ? 'dg-col-secondary' : col.priority === 'tertiary' ? 'dg-col-tertiary' : ''}`}
+                                  class={`dg-cell ${col().type === 'number' ? 'dg-cell-num' : ''} ${col().priority === 'secondary' ? 'dg-col-secondary' : col().priority === 'tertiary' ? 'dg-col-tertiary' : ''}`}
                                   tabindex={focusCoord().rowIdx === rowIdx() && focusCoord().colIdx === colIdx() ? 0 : -1}
                                   data-cell-coord={`${String(rowIdx())}:${String(colIdx())}`}
                                   onKeyDown={(e) => handleCellKeyDown(rowIdx(), colIdx(), r(), e)}
                                   onClick={() => {
                                     setFocusCoord({ rowIdx: rowIdx(), colIdx: colIdx() });
-                                    beginInlineEdit(r(), col);
+                                    beginInlineEdit(r(), col());
                                   }}
                                   onPointerEnter={(e) => {
-                                    if (!r().isGhost && colIdx() === 1 && props.renderPreview) {
+                                    if (r().origin === 'real' && colIdx() === 1 && props.renderPreview) {
                                       hover.scheduleOpen(e.currentTarget, r().data as TRow);
                                     }
                                   }}
                                   onPointerLeave={(e) => hover.scheduleClose(e)}
                                 >
-                                  <span class="dg-cell-label">{col.label}</span>
+                                  <span class="dg-cell-label">{col().label}</span>
                                   <Show
-                                    when={r().isGhost}
+                                    when={r().origin === 'ghost'}
                                     fallback={
                                       <Show
-                                        when={col.options !== undefined && col.options.length > 0 && effectiveSelectTrigger(col) === 'instant' && col.editable !== false}
+                                        when={col().options !== undefined && col().options!.length > 0 && effectiveSelectTrigger(col()) === 'instant' && col().editable !== false}
                                         fallback={
                                           <Show
                                             when={isEditing()}
                                             fallback={
                                               <span class="dg-inline-display" title={r().errorMessage ?? undefined}>
-                                                {formatDisplayCell(col, val())}
+                                                {formatDisplayCell(col(), val())}
                                               </span>
                                             }
                                           >
                                             <Show
-                                              when={col.options !== undefined && col.options.length > 0}
+                                              when={col().options !== undefined && col().options!.length > 0}
                                               fallback={
                                                 <input
                                                   ref={(el) => {
@@ -686,15 +690,15 @@ export function DataGrid<TRow extends object>(props: DataGridProps<TRow>) {
                                                       el.select();
                                                     });
                                                   }}
-                                                  type={col.type === 'number' ? 'number' : 'text'}
+                                                  type={col().type === 'number' ? 'number' : 'text'}
                                                   class="dg-inline-input"
                                                   value={editDraft()}
                                                   onInput={(e) => setEditDraft(e.currentTarget.value)}
-                                                  onBlur={() => commitInlineEdit(r(), col)}
+                                                  onBlur={() => commitInlineEdit(r(), col())}
                                                   onKeyDown={(e) => {
                                                     if (e.key === 'Enter') {
                                                       e.preventDefault();
-                                                      commitInlineEdit(r(), col);
+                                                      commitInlineEdit(r(), col());
                                                     } else if (e.key === 'Escape') {
                                                       e.preventDefault();
                                                       setEditingCell(null);
@@ -707,7 +711,7 @@ export function DataGrid<TRow extends object>(props: DataGridProps<TRow>) {
                                                 ref={(el) => {
                                                   queueMicrotask(() => {
                                                     el.focus();
-                                                    if (effectiveSelectTrigger(col) === 'auto-open') {
+                                                    if (effectiveSelectTrigger(col()) === 'auto-open') {
                                                       try {
                                                         (el as HTMLSelectElement & { showPicker?: () => void }).showPicker?.();
                                                       } catch {
@@ -720,14 +724,14 @@ export function DataGrid<TRow extends object>(props: DataGridProps<TRow>) {
                                                 value={editDraft()}
                                                 onChange={(e) => {
                                                   setEditDraft(e.currentTarget.value);
-                                                  commitInlineEdit(r(), col);
+                                                  commitInlineEdit(r(), col());
                                                 }}
                                                 onBlur={() => setEditingCell(null)}
                                               >
-                                                <For each={resolveCellOptions(col.options ?? [], editDraft())}>
+                                                <For each={resolveCellOptions(col().options ?? [], editDraft())} keyed={(opt) => opt}>
                                                   {(opt) => (
-                                                    <option value={opt} selected={opt === editDraft()}>
-                                                      {opt}
+                                                    <option value={opt()} selected={opt() === editDraft()}>
+                                                      {opt()}
                                                     </option>
                                                   )}
                                                 </For>
@@ -740,27 +744,27 @@ export function DataGrid<TRow extends object>(props: DataGridProps<TRow>) {
                                           const curStatus = () => {
                                             const raw = val();
                                             return raw === null || raw === undefined || String(raw) === ''
-                                              ? (col.options![0] ?? '')
+                                              ? (col().options![0] ?? '')
                                               : String(raw);
                                           };
                                           return (
                                             <select
                                               class="dg-inline-select dg-inline-select-direct"
-                                              disabled={r().isDeleted}
-                                              aria-label={`${col.label} for row ${String(r().id)}`}
+                                              disabled={r().syncState === 'deleted'}
+                                              aria-label={`${col().label} for row ${String(r().id)}`}
                                               value={curStatus()}
                                               onChange={(e) => {
                                                 const nextVal = e.currentTarget.value;
                                                 if (Object.is(val(), nextVal)) return;
                                                 void props.engine.enqueueWrite([
-                                                  { kind: 'cell', rowId: r().id, columnId: col.id, nextValue: nextVal },
+                                                  { kind: 'cell', rowId: r().id, columnId: col().id, nextValue: nextVal },
                                                 ]);
                                               }}
                                             >
-                                              <For each={resolveCellOptions(col.options ?? [], curStatus())}>
+                                              <For each={resolveCellOptions(col().options ?? [], curStatus())} keyed={(opt) => opt}>
                                                 {(opt) => (
-                                                  <option value={opt} selected={opt === curStatus()}>
-                                                    {opt}
+                                                  <option value={opt()} selected={opt() === curStatus()}>
+                                                    {opt()}
                                                   </option>
                                                 )}
                                               </For>
@@ -771,21 +775,21 @@ export function DataGrid<TRow extends object>(props: DataGridProps<TRow>) {
                                     }
                                   >
                                     <Show
-                                      when={col.editable !== false}
+                                      when={col().editable !== false}
                                       fallback={<span style={{ color: 'var(--ink-muted)', 'font-size': '11px' }}>new</span>}
                                     >
                                       <Show
-                                        when={col.options !== undefined && col.options.length > 0}
+                                        when={col().options !== undefined && col().options!.length > 0}
                                         fallback={
                                           <input
-                                            type={col.type === 'number' ? 'number' : 'text'}
+                                            type={col().type === 'number' ? 'number' : 'text'}
                                             class="dg-inline-input"
-                                            placeholder={`+ ${col.label}`}
-                                            aria-label={`New ${col.label}`}
-                                            value={String(ghostDraft()[col.id] ?? '')}
+                                            placeholder={`+ ${col().label}`}
+                                            aria-label={`New ${col().label}`}
+                                            value={String(ghostDraft()[col().id] ?? '')}
                                             onInput={(e) => {
                                               const v = e.currentTarget.value;
-                                              setGhostDraft((prev) => ({ ...prev, [col.id]: v }));
+                                              setGhostDraft((prev) => ({ ...prev, [col().id]: v }));
                                             }}
                                             onKeyDown={(e) => {
                                               if (e.key === 'Enter') {
@@ -798,11 +802,11 @@ export function DataGrid<TRow extends object>(props: DataGridProps<TRow>) {
                                       >
                                         <select
                                           class="dg-inline-select"
-                                          aria-label={`New ${col.label}`}
-                                          value={String(ghostDraft()[col.id] ?? col.options![0] ?? '')}
+                                          aria-label={`New ${col().label}`}
+                                          value={String(ghostDraft()[col().id] ?? col().options![0] ?? '')}
                                           onChange={(e) => {
                                             const v = e.currentTarget.value;
-                                            setGhostDraft((prev) => ({ ...prev, [col.id]: v }));
+                                            setGhostDraft((prev) => ({ ...prev, [col().id]: v }));
                                           }}
                                           onKeyDown={(e) => {
                                             if (e.key === 'Enter') {
@@ -811,8 +815,8 @@ export function DataGrid<TRow extends object>(props: DataGridProps<TRow>) {
                                             }
                                           }}
                                         >
-                                          <For each={col.options ?? []}>
-                                            {(opt) => <option value={opt}>{opt}</option>}
+                                          <For each={col().options ?? []} keyed={(opt) => opt}>
+                                            {(opt) => <option value={opt()}>{opt()}</option>}
                                           </For>
                                         </select>
                                       </Show>
@@ -825,7 +829,7 @@ export function DataGrid<TRow extends object>(props: DataGridProps<TRow>) {
 
                           <div class="dg-cell" role="gridcell" style={{ gap: '4px', 'justify-content': 'flex-end' }}>
                             <Show
-                              when={!r().isGhost}
+                              when={r().origin === 'real'}
                               fallback={
                                 <button type="button" class="dg-mini-action" data-grid-action="create-ghost">
                                   Add
@@ -838,7 +842,7 @@ export function DataGrid<TRow extends object>(props: DataGridProps<TRow>) {
                                 </button>
                               </Show>
                               <Show
-                                when={r().isDeleted}
+                                when={r().syncState === 'deleted'}
                                 fallback={
                                   <button
                                     type="button"
@@ -936,7 +940,7 @@ export function DataGrid<TRow extends object>(props: DataGridProps<TRow>) {
           {(renderFn) => (
             <HoverPreview
               state={hover.state}
-              interactive={false}
+              interaction="passive"
               renderPreview={renderFn()}
               onClose={hover.closeNow}
               onPopoverEnter={hover.onPopoverEnter}
@@ -947,13 +951,13 @@ export function DataGrid<TRow extends object>(props: DataGridProps<TRow>) {
         </Show>
 
         <PastePreviewDialog
-          open={pasteOpen}
+          dialogState={() => (pasteOpen() ? 'open' : 'closed')}
           payload={pastePayload}
           columns={props.columns}
           nextId={props.nextId}
           schema={props.schema}
           onApply={(importedRows) => {
-            const firstRank = projected.rows.find((r) => !r.isGhost)?.rank ?? null;
+            const firstRank = projected.rows.find((r) => r.origin === 'real')?.rank ?? null;
             const ranks = importedRows.map((_, idx) => generateKeyBetween(null, firstRank, false) + String(idx));
             void props.engine.enqueueWrite([{ kind: 'paste', rows: importedRows, ranks }]);
             setAnnouncement(`Staged ${String(importedRows.length)} imported rows.`);

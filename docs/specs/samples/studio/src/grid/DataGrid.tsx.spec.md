@@ -17,3 +17,12 @@
 Хук доступу до скоупленого DI-контейнера `@nodelinq/grid` через Solid 2.0 `createContext`.
 ### `DataGrid`
 Головний компонент адаптивної таблиці / карткової сітки (Ghost-рядок, inline CRUD, tombstone, Selection/Commit плаваюча панель, DnD, HoverPreview, `Ctrl+V` paste).
+
+### `RowOrigin`
+Походження рядка гріда (`ghost` | `real`).
+
+### `RowSyncState`
+Стан синхронізації рядка в Unit-of-Work (`clean` | `created` | `dirty` | `deleted` | `pending`).
+
+### `ErrorSimulationMode`
+Режим симуляції помилок збереження (`normal` | `partial-207`).

@@ -1,16 +1,19 @@
 import { autoUpdate, computePosition, flip, offset, shift } from '@floating-ui/dom';
 import { createEffect, createSignal, onSettled, Show, type Element as SolidElement } from 'solid-js';
 
+export type PopoverVisibility = 'open' | 'closed';
+export type PopoverInteraction = 'interactive' | 'passive';
+
 export interface HoverPreviewState<TRow> {
   readonly anchorEl: HTMLElement | null;
   readonly row: TRow | null;
-  readonly visible: boolean;
+  readonly visibility: PopoverVisibility;
 }
 
 export interface HoverPreviewProps<TRow> {
   readonly state: () => HoverPreviewState<TRow>;
   readonly anchorCssVar?: string;
-  readonly interactive?: boolean;
+  readonly interaction?: PopoverInteraction;
   readonly renderPreview: (row: TRow) => SolidElement;
   readonly onClose: () => void;
   readonly onPopoverEnter: () => void;
@@ -39,7 +42,7 @@ export function useHoverPreviewController<TRow>() {
   const [state, setState] = createSignal<HoverPreviewState<TRow>>({
     anchorEl: null,
     row: null,
-    visible: false,
+    visibility: 'closed',
   });
 
   let openTimer: ReturnType<typeof setTimeout> | null = null;
@@ -62,12 +65,12 @@ export function useHoverPreviewController<TRow>() {
 
   const closeNow = () => {
     clearTimers();
-    if (state().visible) {
+    if (state().visibility === 'open') {
       lastClosedAt = performance.now();
     }
     activeAnchor = null;
     hoveredPopover = false;
-    setState({ anchorEl: null, row: null, visible: false });
+    setState({ anchorEl: null, row: null, visibility: 'closed' });
   };
 
   const isCoarsePointer = () =>
@@ -77,7 +80,7 @@ export function useHoverPreviewController<TRow>() {
 
   const scheduleOpen = (anchorEl: HTMLElement, row: TRow) => {
     if (isCoarsePointer()) return;
-    if (state().visible && activeAnchor === anchorEl && state().row === row) {
+    if (state().visibility === 'open' && activeAnchor === anchorEl && state().row === row) {
       if (closeTimer !== null) {
         clearTimeout(closeTimer);
         closeTimer = null;
@@ -85,31 +88,31 @@ export function useHoverPreviewController<TRow>() {
       return;
     }
     clearTimers();
-    const wasVisible = state().visible;
-    const isWarm = wasVisible || performance.now() - lastClosedAt < WARM_GROUP_WINDOW_MS;
+    const wasOpen = state().visibility === 'open';
+    const isWarm = wasOpen || performance.now() - lastClosedAt < WARM_GROUP_WINDOW_MS;
     activeAnchor = anchorEl;
     hoveredPopover = false;
-    if (wasVisible) {
-      setState({ anchorEl, row, visible: true });
+    if (wasOpen) {
+      setState({ anchorEl, row, visibility: 'open' });
       return;
     }
     if (isWarm) {
       openTimer = setTimeout(() => {
         openTimer = null;
-        setState({ anchorEl, row, visible: true });
+        setState({ anchorEl, row, visibility: 'open' });
       }, WARM_TRANSFER_DELAY_MS);
       return;
     }
     openTimer = setTimeout(() => {
       openTimer = null;
-      setState({ anchorEl, row, visible: true });
+      setState({ anchorEl, row, visibility: 'open' });
     }, INITIAL_HOVER_DELAY_MS);
   };
 
   const openOnTap = (anchorEl: HTMLElement, row: TRow) => {
     clearTimers();
     activeAnchor = anchorEl;
-    setState({ anchorEl, row, visible: true });
+    setState({ anchorEl, row, visibility: 'open' });
   };
 
   const isInsideSafePolygon = (ev: PointerEvent): boolean => {
@@ -143,7 +146,7 @@ export function useHoverPreviewController<TRow>() {
 
   onSettled(() => {
     const onKeyDown = (ev: KeyboardEvent) => {
-      if (ev.key === 'Escape' && state().visible) {
+      if (ev.key === 'Escape' && state().visibility === 'open') {
         closeNow();
       }
     };
@@ -198,9 +201,9 @@ export function HoverPreview<TRow>(props: HoverPreviewProps<TRow>) {
     (st) => {
       if (isCoarsePointer()) {
         if (touchDialogRef) {
-          if (st.visible && !touchDialogRef.open) {
+          if (st.visibility === 'open' && !touchDialogRef.open) {
             touchDialogRef.showModal();
-          } else if (!st.visible && touchDialogRef.open) {
+          } else if (st.visibility === 'closed' && touchDialogRef.open) {
             touchDialogRef.close();
           }
         }
@@ -211,7 +214,7 @@ export function HoverPreview<TRow>(props: HoverPreviewProps<TRow>) {
       if (!el) return;
 
       const anchor = st.anchorEl;
-      if (!st.visible || !anchor || !st.row) {
+      if (st.visibility === 'closed' || !anchor || !st.row) {
         try {
           if (typeof el.hidePopover === 'function' && el.matches(':popover-open')) {
             el.hidePopover();
@@ -269,10 +272,10 @@ export function HoverPreview<TRow>(props: HoverPreviewProps<TRow>) {
         }}
         class="dg-hover-popover"
         popover="hint"
-        role={props.interactive === true ? 'dialog' : 'tooltip'}
+        role={props.interaction === 'interactive' ? 'dialog' : 'tooltip'}
         data-anchor-active={cssAnchors ? 'true' : 'false'}
         style={{
-          display: props.state().visible && !isCoarsePointer() ? 'block' : undefined,
+          display: props.state().visibility === 'open' && !isCoarsePointer() ? 'block' : undefined,
         }}
         onPointerEnter={props.onPopoverEnter}
         onPointerLeave={(e) => props.onPopoverLeave(e)}

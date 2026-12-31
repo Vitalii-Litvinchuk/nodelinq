@@ -5,6 +5,7 @@ docs/factory/
 # Dependencies & build outputs
 node_modules/
 dist/
+dist-server/
 packages/*/dist/
 packages/*/LICENSE
 *.tsbuildinfo

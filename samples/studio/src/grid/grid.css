@@ -101,7 +101,7 @@
 
 .dg-viewport {
   position: relative;
-  max-height: 460px;
+  max-height: clamp(320px, 54dvh, 560px);
   overflow: auto;
   border: 1px solid var(--line);
   border-radius: var(--radius-inner);

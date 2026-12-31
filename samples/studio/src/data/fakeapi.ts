@@ -103,18 +103,29 @@ export function clearOpsCache(): void {
   }
 }
 
+export type FetchMode = 'cached' | 'refresh';
+export type PaginationState = 'more' | 'end';
+
+type FetchListResult =
+  | { readonly kind: 'ok'; readonly status: number; readonly items: Record<string, unknown>[] }
+  | { readonly kind: 'err'; readonly status: number; readonly items: Record<string, unknown>[] };
+
+type FetchJsonResult =
+  | { readonly kind: 'ok'; readonly status: number; readonly body: unknown }
+  | { readonly kind: 'err'; readonly status: number };
+
 async function fetchPagedList(
   resource: string,
   targetCount: number,
   signal: AbortSignal,
-): Promise<{ status: number; ok: boolean; items: Record<string, unknown>[] }> {
+): Promise<FetchListResult> {
   const perPage = Math.min(100, targetCount);
   const pages = Math.max(1, Math.ceil(targetCount / 100));
   const collected: Record<string, unknown>[] = [];
   for (let page = 1; page <= pages; page++) {
     const res = await fetchJson(`${API_BASE}/${resource}?page=${String(page)}&per_page=${String(perPage)}`, signal);
-    if (!res.ok) {
-      return { status: res.status, ok: false, items: collected };
+    if (res.kind === 'err') {
+      return { kind: 'err', status: res.status, items: collected };
     }
     const batch = extractList(res.body);
     collected.push(...batch);
@@ -122,7 +133,7 @@ async function fetchPagedList(
       break;
     }
   }
-  return { status: 200, ok: true, items: collected.slice(0, targetCount) };
+  return { kind: 'ok', status: 200, items: collected.slice(0, targetCount) };
 }
 
 function extractList(payload: unknown): Record<string, unknown>[] {
@@ -138,12 +149,12 @@ function extractList(payload: unknown): Record<string, unknown>[] {
   return [];
 }
 
-async function fetchJson(url: string, signal: AbortSignal): Promise<{ status: number; ok: boolean; body: unknown }> {
+async function fetchJson(url: string, signal: AbortSignal): Promise<FetchJsonResult> {
   const response = await fetch(url, { signal });
   if (!response.ok) {
-    return { status: response.status, ok: false, body: null };
+    return { kind: 'err', status: response.status };
   }
-  return { status: response.status, ok: true, body: await response.json() };
+  return { kind: 'ok', status: response.status, body: await response.json() };
 }
 
 function normalizeProduct(row: Record<string, unknown>, index: number): ProductRecord {
@@ -271,11 +282,11 @@ function buildFallbackDataset(note: string): OpsDataset {
 /** Load real products, users, and orders from fakeapi.dev with configurable size and 15-min cache. */
 export async function loadOpsDataset(options: {
   readonly limit?: number;
-  readonly forceRefresh?: boolean;
+  readonly mode?: FetchMode;
   readonly signal: AbortSignal;
 }): Promise<OpsDataset> {
   const limit = Math.max(10, Math.min(200, options.limit ?? 100));
-  if (!options.forceRefresh) {
+  if ((options.mode ?? 'cached') === 'cached') {
     const cached = readCache(limit);
     if (cached !== null) {
       return {
@@ -299,12 +310,12 @@ export async function loadOpsDataset(options: {
     if (prodRes.status === 429 || userRes.status === 429 || ordRes.status === 429) {
       return buildFallbackDataset('fakeapi.dev rate limit (HTTP 429) reached — showing offline fallback.');
     }
-    if (!prodRes.ok || !ordRes.ok) {
-      return buildFallbackDataset(`fakeapi.dev unavailable (HTTP ${String(ordRes.ok ? prodRes.status : ordRes.status)}).`);
+    if (prodRes.kind === 'err' || ordRes.kind === 'err') {
+      return buildFallbackDataset(`fakeapi.dev unavailable (HTTP ${String(prodRes.kind === 'ok' ? ordRes.status : prodRes.status)}).`);
     }
 
     const products = prodRes.items.map(normalizeProduct);
-    const users = userRes.ok ? userRes.items.map(normalizeUser) : [];
+    const users = userRes.kind === 'ok' ? userRes.items.map(normalizeUser) : [];
     const orders = hydrateOrders(ordRes.items, users, products);
 
     if (products.length === 0 || orders.length === 0) {
@@ -336,7 +347,7 @@ export async function fetchOrdersPage(
   signal: AbortSignal,
   users: readonly UserRecord[],
   products: readonly ProductRecord[],
-): Promise<{ readonly orders: readonly OrderRecord[]; readonly hasMore: boolean; readonly origin: DataOrigin }> {
+): Promise<{ readonly orders: readonly OrderRecord[]; readonly pagination: PaginationState; readonly origin: DataOrigin }> {
   const response = await fetch(`${API_BASE}/orders?page=${String(page)}&per_page=${String(perPage)}`, { signal });
   if (!response.ok) {
     throw new Error(`HTTP ${String(response.status)}`);
@@ -345,7 +356,7 @@ export async function fetchOrdersPage(
   const raw = extractList(payload);
   return {
     orders: hydrateOrders(raw, users, products),
-    hasMore: payload.meta?.has_more === true,
+    pagination: payload.meta?.has_more === true ? 'more' : 'end',
     origin: 'live',
   };
 }

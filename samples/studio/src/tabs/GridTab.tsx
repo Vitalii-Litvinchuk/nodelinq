@@ -16,7 +16,7 @@ import {
   type StandardSchemaV1,
 } from '@nodelinq/grid';
 import { formatUsd, type OrderRecord } from '../data/fakeapi.ts';
-import { DataGrid, type GridColumn } from '../grid/DataGrid.tsx';
+import { DataGrid, type ErrorSimulationMode, type GridColumn } from '../grid/DataGrid.tsx';
 import { CodePlayground } from '../lib/CodePlayground.tsx';
 
 export interface GridTabProps {
@@ -27,7 +27,7 @@ export function GridTab(props: GridTabProps) {
   const [baseRows, setBaseRows] = createSignal<OrderRecord[]>(
     props.orders.map((o) => ({ ...o })),
   );
-  const [simulatePartialError, setSimulatePartialError] = createSignal(false);
+  const [errorSimulationMode, setErrorSimulationMode] = createSignal<ErrorSimulationMode>('normal');
   const [lastPipelineNote, setLastPipelineNote] = createSignal<string>(
     'Edit cells inline, add a Ghost row, drag rows via ⋮⋮, hover a customer, or click Sample Paste (Ctrl+V).',
   );
@@ -159,7 +159,7 @@ export function GridTab(props: GridTabProps) {
 
     const succeededIds: RowId[] = [];
     const failed = new Map<RowId, RowError>();
-    const partialMode = simulatePartialError();
+    const partialMode = errorSimulationMode() === 'partial-207';
 
     let next = [...baseRows()];
     for (let i = 0; i < deltas.length; i++) {
@@ -246,8 +246,8 @@ export function GridTab(props: GridTabProps) {
             engine={gridEngine}
             nextId={() => nextIdCounter++}
             schema={orderSchema}
-            simulatePartialError={simulatePartialError}
-            onTogglePartialError={setSimulatePartialError}
+            errorSimulationMode={errorSimulationMode}
+            onErrorSimulationModeChange={setErrorSimulationMode}
             renderPreview={(row) => (
               <div>
                 <strong>{row.code || `ORD-${String(row.id)}`}</strong>

@@ -38,6 +38,7 @@
     "verify:tree-shaking": "npm run build && node scripts/verify-tree-shaking.mjs",
     "check:workspace": "node scripts/check-workspace-consistency.mjs",
     "check:sensitive": "node scripts/check-sensitive-invariants.mjs",
+    "check:ui": "node scripts/check-ui-reactivity.mjs",
     "hooks:install": "git config core.hooksPath .githooks",
     "bench": "node packages/core/tests/bench.ts",
     "bench:live": "node packages/live/tests/live-bench.ts"

@@ -237,14 +237,14 @@ export function QueryableTab(props: QueryableTabProps) {
               <span>Status</span>
               <select value={status()} onChange={(e) => setStatus(e.currentTarget.value)}>
                 <option value="">All</option>
-                <For each={availableStatuses()}>{(s) => <option value={s}>{s}</option>}</For>
+                <For each={availableStatuses()} keyed={(s) => s}>{(s) => <option value={s()}>{s()}</option>}</For>
               </select>
             </label>
             <label class="field">
               <span>Country</span>
               <select value={country()} onChange={(e) => setCountry(e.currentTarget.value)}>
                 <option value="">All</option>
-                <For each={availableCountries()}>{(c) => <option value={c}>{c}</option>}</For>
+                <For each={availableCountries()} keyed={(c) => c}>{(c) => <option value={c()}>{c()}</option>}</For>
               </select>
             </label>
             <Show when={mode() === 'filter'}>
@@ -296,21 +296,21 @@ export function QueryableTab(props: QueryableTabProps) {
                   <table class="data-table">
                     <thead>
                       <tr>
-                        <For each={res().columns}>{(col) => <th>{col}</th>}</For>
+                        <For each={res().columns} keyed={(col) => col}>{(col) => <th>{col()}</th>}</For>
                       </tr>
                     </thead>
                     <tbody>
-                      <For each={res().rows}>
+                      <For each={res().rows} keyed={(row) => String(row.code ?? row.country_code ?? JSON.stringify(row))}>
                         {(row) => (
                           <tr>
-                            <For each={res().columns}>
+                            <For each={res().columns} keyed={(col) => col}>
                               {(col) => {
-                                const val = row[col];
+                                const val = () => row()[col()];
                                 return (
                                   <td>
-                                    {col.endsWith('_cents') && typeof val === 'number'
-                                      ? formatUsd(val)
-                                      : String(val ?? 'NULL')}
+                                    {col().endsWith('_cents') && typeof val() === 'number'
+                                      ? formatUsd(val() as number)
+                                      : String(val() ?? 'NULL')}
                                   </td>
                                 );
                               }}

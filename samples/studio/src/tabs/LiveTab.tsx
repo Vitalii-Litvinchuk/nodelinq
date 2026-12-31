@@ -204,14 +204,14 @@ export function LiveTab(props: LiveTabProps) {
                 </tr>
               </thead>
               <tbody>
-                <For each={rows()}>
+                <For each={rows()} keyed={(row) => row.id}>
                   {(row) => (
                     <tr>
-                      <td>{row.code}</td>
-                      <td>{row.customer_name}</td>
-                      <td>{row.country_code}</td>
-                      <td>{row.status}</td>
-                      <td>{formatUsd(row.total_cents)}</td>
+                      <td>{row().code}</td>
+                      <td>{row().customer_name}</td>
+                      <td>{row().country_code}</td>
+                      <td>{row().status}</td>
+                      <td>{formatUsd(row().total_cents)}</td>
                     </tr>
                   )}
                 </For>

@@ -46,4 +46,9 @@ if echo "$STAGED" | grep -qE '^packages/live/'; then
   npm --prefix "$ROOT_DIR" run test:live || exit 1
 fi
 
+UI_STAGED=$(echo "$STAGED" | grep -E '^(apps|samples)/.*\.(ts|tsx|js|jsx|mjs|cjs)$' || true)
+if [ -n "$UI_STAGED" ]; then
+  echo "$UI_STAGED" | xargs node "$ROOT_DIR/scripts/check-ui-reactivity.mjs" || exit 1
+fi
+
 exit 0

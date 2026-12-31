@@ -1,8 +1,10 @@
 import { createSignal, onSettled, type Accessor } from 'solid-js';
 import { generateKeyBetween, type RowId } from '@nodelinq/grid';
 
+export type RowOrigin = 'ghost' | 'real';
+
 export interface GridDndControllerOptions<TRow> {
-  readonly rows: Accessor<readonly { readonly id: RowId; readonly rank: string; readonly data: TRow; readonly isGhost?: boolean }[]>;
+  readonly rows: Accessor<readonly { readonly id: RowId; readonly rank: string; readonly data: TRow; readonly origin?: RowOrigin }[]>;
   readonly getScrollElement: () => HTMLDivElement | null;
   readonly onReorder: (rowId: RowId, prevRank: string, nextRank: string) => void;
   readonly onAnnounce: (message: string) => void;
@@ -71,7 +73,7 @@ export function createGridDndController<TRow>(
   };
 
   const commitMove = (draggedId: RowId, targetId: RowId, position: 'before' | 'after') => {
-    const items = options.rows().filter((r) => r.isGhost !== true);
+    const items = options.rows().filter((r) => r.origin !== 'ghost');
     const draggedIdx = items.findIndex((r) => r.id === draggedId);
     const targetIdx = items.findIndex((r) => r.id === targetId);
     if (draggedIdx < 0 || targetIdx < 0 || draggedIdx === targetIdx) return;
@@ -198,7 +200,7 @@ export function createGridDndController<TRow>(
         return;
       }
 
-      const items = options.rows().filter((r) => r.isGhost !== true);
+      const items = options.rows().filter((r) => r.origin !== 'ghost');
       const curIdx = items.findIndex((r) => r.id === rowId);
       if (curIdx < 0) return;
 

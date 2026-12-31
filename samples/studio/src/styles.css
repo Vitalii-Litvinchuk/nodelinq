@@ -56,27 +56,27 @@ body {
   min-height: 100dvh;
   display: flex;
   flex-direction: column;
-  padding: 16px 24px 20px;
+  padding: 12px 20px 14px;
 }
 
 .studio-main {
   flex: 1 0 auto;
   width: 100%;
-  max-width: 1320px;
+  max-width: 1820px;
   margin: 0 auto;
 }
 
 /* Compact top bar combining tabs + dataset controls */
 .studio-topbar {
   width: 100%;
-  max-width: 1320px;
-  margin: 0 auto 18px;
+  max-width: 1820px;
+  margin: 0 auto 12px;
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
-  gap: 10px 18px;
-  padding-bottom: 12px;
+  gap: 8px 16px;
+  padding-bottom: 10px;
   border-bottom: 1px solid var(--line);
 }
 
@@ -242,7 +242,7 @@ body {
   background: var(--surface);
   border: 1px solid var(--line);
   border-radius: var(--radius-outer);
-  padding: 20px;
+  padding: 14px 16px;
   display: flex;
   flex-direction: column;
   gap: 14px;
@@ -473,7 +473,8 @@ body {
 /* Tables */
 .table-wrap {
   width: 100%;
-  overflow-x: auto;
+  max-height: clamp(280px, 50dvh, 520px);
+  overflow: auto;
   border-radius: var(--radius-inner);
   background: var(--surface-sunken);
 }
@@ -487,7 +488,7 @@ body {
 
 .data-table th,
 .data-table td {
-  padding: 8px 12px;
+  padding: 6px 10px;
   text-align: left;
   border-bottom: 1px solid var(--line);
   white-space: nowrap;
@@ -662,9 +663,9 @@ body {
 
 .studio-footer {
   width: 100%;
-  max-width: 1320px;
-  margin: 28px auto 0;
-  padding-top: 14px;
+  max-width: 1820px;
+  margin: 14px auto 0;
+  padding-top: 10px;
   border-top: 1px solid var(--line);
   font-size: 13px;
   color: var(--ink-muted);

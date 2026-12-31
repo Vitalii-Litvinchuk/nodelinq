@@ -11,3 +11,9 @@
 Керує 350 мс hover-intent дебаунсом, 1 мс warm transfer Delay Group, `safePolygon` та touch-фолбеком `<dialog closedby="any">`.
 ### `HoverPreview`
 Рендерить неблокуючий `popover="hint"` (CSS Anchor Positioning + `@floating-ui/dom` фолбек) із WCAG 1.4.13.
+
+### `PopoverVisibility`
+Стан видимості картки попереднього перегляду (`open` | `closed`).
+
+### `PopoverInteraction`
+Режим взаємодії з popover (`interactive` | `passive`).

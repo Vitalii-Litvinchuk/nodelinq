@@ -9,6 +9,7 @@ fi
 
 node "$ROOT_DIR/scripts/check-workspace-consistency.mjs" || exit 1
 node "$ROOT_DIR/scripts/check-sensitive-invariants.mjs" || exit 1
+node "$ROOT_DIR/scripts/check-ui-reactivity.mjs" || exit 1
 
 DF_ANCHORS="$HOME/.gemini/config/plugins/dark-factory/scripts/check_decision_anchors.js"
 if [ -f "$DF_ANCHORS" ] && [ -d "$ROOT_DIR/docs/decisions" ]; then

@@ -1,5 +1,5 @@
-import { createMemo, createSignal, For, onSettled, Show } from 'solid-js';
-import { clearOpsCache, loadOpsDataset, type OpsDataset } from './data/fakeapi.ts';
+import { createMemo, createSignal, Errored, For, onSettled, Show } from 'solid-js';
+import { clearOpsCache, loadOpsDataset, type FetchMode, type OpsDataset } from './data/fakeapi.ts';
 import { readHashTab, SHOWCASE_TABS, writeHashTab, type TabId } from './lib/hash-tab.ts';
 import { AsyncTab } from './tabs/AsyncTab.tsx';
 import { CoreTab } from './tabs/CoreTab.tsx';
@@ -36,7 +36,7 @@ export function App() {
   const activePkg = createMemo(() => SHOWCASE_TABS.find((t) => t.id === activeTab())?.pkg ?? '@nodelinq/core');
   const activeNpmUrl = createMemo(() => `https://www.npmjs.com/package/${activePkg()}`);
 
-  const syncData = async (nextLimit: number, forceRefresh: boolean) => {
+  const syncData = async (nextLimit: number, mode: FetchMode) => {
     activeController?.abort();
     const controller = new AbortController();
     activeController = controller;
@@ -44,7 +44,7 @@ export function App() {
     setError(null);
     setCacheNotice(null);
     try {
-      const next = await loadOpsDataset({ limit: nextLimit, forceRefresh, signal: controller.signal });
+      const next = await loadOpsDataset({ limit: nextLimit, mode, signal: controller.signal });
       setDataset(next);
     } catch (err) {
       if (!(err instanceof DOMException && err.name === 'AbortError')) {
@@ -57,17 +57,17 @@ export function App() {
 
   const handleLimitChange = (nextLimit: number) => {
     setLimit(nextLimit);
-    void syncData(nextLimit, false);
+    void syncData(nextLimit, 'cached');
   };
 
   const handleClearCache = () => {
     clearOpsCache();
     setCacheNotice('Local cache cleared.');
-    void syncData(limit(), true);
+    void syncData(limit(), 'refresh');
   };
 
   onSettled(() => {
-    void syncData(limit(), false);
+    void syncData(limit(), 'cached');
     const onHash = () => setActiveTab(readHashTab());
     window.addEventListener('hashchange', onHash);
     return () => {
@@ -95,24 +95,37 @@ export function App() {
   };
 
   return (
+    <Errored
+      fallback={(err, reset) => (
+        <div class="studio-shell">
+          <div class="surface-panel" role="alert">
+            <p class="panel-label">Unexpected error</p>
+            <p>{err() instanceof Error ? (err() as Error).message : String(err())}</p>
+            <button type="button" class="btn btn-primary btn-sm" onClick={reset}>
+              Retry
+            </button>
+          </div>
+        </div>
+      )}
+    >
     <div class="studio-shell">
       <header class="studio-topbar">
         <nav class="step-nav" role="tablist" aria-label="Workspace sections">
-          <For each={SHOWCASE_TABS}>
+          <For each={SHOWCASE_TABS} keyed={(t) => t.id}>
             {(tab, idx) => (
               <button
-                id={`tab-${tab.id}`}
+                id={`tab-${tab().id}`}
                 type="button"
                 role="tab"
                 class="step-tab"
-                aria-selected={activeTab() === tab.id ? 'true' : 'false'}
-                aria-controls={`panel-${tab.id}`}
-                tabindex={activeTab() === tab.id ? 0 : -1}
-                onClick={() => selectTab(tab.id)}
+                aria-selected={activeTab() === tab().id ? 'true' : 'false'}
+                aria-controls={`panel-${tab().id}`}
+                tabindex={activeTab() === tab().id ? 0 : -1}
+                onClick={() => selectTab(tab().id)}
                 onKeyDown={(e) => handleTabKeyDown(e, idx())}
               >
-                <span class="step-num">{tab.step}</span>
-                <span>{tab.label}</span>
+                <span class="step-num">{tab().step}</span>
+                <span>{tab().label}</span>
               </button>
             )}
           </For>
@@ -133,13 +146,13 @@ export function App() {
             disabled={loading()}
             onChange={(e) => handleLimitChange(Number(e.currentTarget.value))}
           >
-            <For each={ORDER_LIMITS}>{(n) => <option value={n}>{n} rows</option>}</For>
+            <For each={ORDER_LIMITS} keyed={(n) => n}>{(n) => <option value={n()}>{n()} rows</option>}</For>
           </select>
           <button
             type="button"
             class="btn btn-sm"
             disabled={loading()}
-            onClick={() => void syncData(limit(), true)}
+            onClick={() => void syncData(limit(), 'refresh')}
           >
             {loading() ? 'Syncing…' : 'Refresh'}
           </button>
@@ -219,5 +232,6 @@ export function App() {
         </span>
       </footer>
     </div>
+    </Errored>
   );
 }

@@ -113,18 +113,18 @@ export function EslintTab() {
         <div class="surface-panel">
           <div class="controls-row" style={{ 'justify-content': 'space-between' }}>
             <div class="seg-group" role="group" aria-label="ESLint rule">
-              <For each={RULE_SPECS}>
+              <For each={RULE_SPECS} keyed={(rule) => rule.id}>
                 {(rule) => (
                   <button
                     type="button"
                     class="seg-btn"
-                    aria-pressed={ruleId() === rule.id ? 'true' : 'false'}
+                    aria-pressed={ruleId() === rule().id ? 'true' : 'false'}
                     onClick={() => {
-                      setRuleId(rule.id);
+                      setRuleId(rule().id);
                       setShowFixed(false);
                     }}
                   >
-                    {rule.shortLabel}
+                    {rule().shortLabel}
                   </button>
                 )}
               </For>
@@ -150,7 +150,7 @@ export function EslintTab() {
               {showFixed() ? 'Explicit safe pattern verified.' : activeRule().diagnostic}
             </div>
             <ul class="suggestion-list">
-              <For each={activeRule().suggestions}>{(s) => <li>{s}</li>}</For>
+              <For each={activeRule().suggestions} keyed={(s) => s}>{(s) => <li>{s()}</li>}</For>
             </ul>
           </div>
 

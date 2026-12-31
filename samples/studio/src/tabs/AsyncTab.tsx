@@ -56,7 +56,7 @@ export function AsyncTab(props: AsyncTabProps) {
           setPagesRead(page);
           setSourceTag('live');
           yield res.orders;
-          if (!res.hasMore) break;
+          if (res.pagination === 'end') break;
         } catch (err) {
           if (err instanceof DOMException && err.name === 'AbortError') {
             throw err;
@@ -185,14 +185,14 @@ export function AsyncTab(props: AsyncTabProps) {
                   </tr>
                 </thead>
                 <tbody>
-                  <For each={streamedRows().slice(0, 12)}>
+                  <For each={streamedRows().slice(0, 12)} keyed={(row) => row.id}>
                     {(row) => (
                       <tr>
-                        <td>{row.code}</td>
-                        <td>{row.customer_name}</td>
-                        <td>{row.product_title}</td>
-                        <td>{row.status}</td>
-                        <td>{formatUsd(row.total_cents)}</td>
+                        <td>{row().code}</td>
+                        <td>{row().customer_name}</td>
+                        <td>{row().product_title}</td>
+                        <td>{row().status}</td>
+                        <td>{formatUsd(row().total_cents)}</td>
                       </tr>
                     )}
                   </For>

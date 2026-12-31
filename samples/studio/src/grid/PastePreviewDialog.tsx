@@ -13,8 +13,11 @@ import {
 
 export type PasteFilterMode = 'all' | 'errors' | 'formula';
 
+export type DialogVisibility = 'open' | 'closed';
+export type HeaderMode = 'auto' | 'with-header' | 'no-header';
+
 export interface PastePreviewDialogProps<TRow extends object> {
-  readonly open: () => boolean;
+  readonly dialogState: () => DialogVisibility;
   readonly payload: () => { readonly text?: string; readonly html?: string } | null;
   readonly columns: readonly ColumnDef<TRow>[];
   readonly nextId: () => number;
@@ -31,7 +34,7 @@ export function PastePreviewDialog<TRow extends object>(props: PastePreviewDialo
   let dialogRef: HTMLDialogElement | undefined;
 
   const [localeMode, setLocaleMode] = createSignal<LocaleNumberMode>('auto');
-  const [hasHeaderOverride, setHasHeaderOverride] = createSignal<boolean | null>(null);
+  const [headerMode, setHeaderMode] = createSignal<HeaderMode>('auto');
   const [filterMode, setFilterMode] = createSignal<PasteFilterMode>('all');
   const [customMappings, setCustomMappings] = createSignal<readonly ClipboardColumnMapping[] | null>(null);
   const [cellOverrides, setCellOverrides] = createSignal<Record<string, string>>({});
@@ -50,8 +53,9 @@ export function PastePreviewDialog<TRow extends object>(props: PastePreviewDialo
   });
 
   const effectiveHasHeader = createMemo(() => {
-    const override = hasHeaderOverride();
-    if (override !== null) return override;
+    const mode = headerMode();
+    if (mode === 'with-header') return true;
+    if (mode === 'no-header') return false;
     return detection()?.hasHeader ?? false;
   });
 
@@ -158,16 +162,16 @@ export function PastePreviewDialog<TRow extends object>(props: PastePreviewDialo
   });
 
   createEffect(
-    () => props.open(),
-    (isOpen) => {
+    () => props.dialogState(),
+    (visibility) => {
       setCustomMappings(null);
-      setHasHeaderOverride(null);
+      setHeaderMode('auto');
       setCellOverrides({});
       setFilterMode('all');
       if (!dialogRef) return;
-      if (isOpen && !dialogRef.open) {
+      if (visibility === 'open' && !dialogRef.open) {
         dialogRef.showModal();
-      } else if (!isOpen && dialogRef.open) {
+      } else if (visibility === 'closed' && dialogRef.open) {
         dialogRef.close();
       }
     },
@@ -214,7 +218,7 @@ export function PastePreviewDialog<TRow extends object>(props: PastePreviewDialo
             <input
               type="checkbox"
               checked={effectiveHasHeader()}
-              onChange={(e) => setHasHeaderOverride(e.currentTarget.checked)}
+              onChange={(e) => setHeaderMode(e.currentTarget.checked ? 'with-header' : 'no-header')}
             />
             Header row
           </label>
@@ -265,18 +269,18 @@ export function PastePreviewDialog<TRow extends object>(props: PastePreviewDialo
           <thead>
             <tr style={{ background: 'var(--surface-sunken)' }}>
               <th style={{ padding: '6px 8px', 'text-align': 'left', 'border-bottom': '1px solid var(--line)' }}>#</th>
-              <For each={effectiveMappings()}>
+              <For each={effectiveMappings()} keyed={(m) => m.sourceIndex}>
                 {(mapping) => (
                   <th style={{ padding: '6px 8px', 'text-align': 'left', 'border-bottom': '1px solid var(--line)' }}>
                     <select
                       class="limit-select"
-                      aria-label={`Column ${String(mapping.sourceIndex + 1)} target`}
-                      value={mapping.targetColumnId ?? ''}
-                      onChange={(e) => updateMapping(mapping.sourceIndex, e.currentTarget.value)}
+                      aria-label={`Column ${String(mapping().sourceIndex + 1)} target`}
+                      value={mapping().targetColumnId ?? ''}
+                      onChange={(e) => updateMapping(mapping().sourceIndex, e.currentTarget.value)}
                     >
-                      <option value="">Ignore ({mapping.sourceHeader || `Col ${String(mapping.sourceIndex + 1)}`})</option>
-                      <For each={props.columns.filter((c) => c.editable !== false)}>
-                        {(col) => <option value={col.id}>{col.label}</option>}
+                      <option value="">Ignore ({mapping().sourceHeader || `Col ${String(mapping().sourceIndex + 1)}`})</option>
+                      <For each={props.columns.filter((c) => c.editable !== false)} keyed={(c) => c.id}>
+                        {(col) => <option value={col().id}>{col().label}</option>}
                       </For>
                     </select>
                   </th>
@@ -286,20 +290,20 @@ export function PastePreviewDialog<TRow extends object>(props: PastePreviewDialo
             </tr>
           </thead>
           <tbody>
-            <For each={visibleRowIndices()}>
+            <For each={visibleRowIndices()} keyed={(rIdx) => rIdx}>
               {(rIdx) => {
-                const issuesForRow = () => rowIssuesByIdx().get(rIdx) ?? [];
+                const issuesForRow = () => rowIssuesByIdx().get(rIdx()) ?? [];
                 const errIssues = () => issuesForRow().filter((iss) => iss.severity === 'error');
                 return (
                   <tr style={{ 'border-bottom': '1px solid var(--line)' }}>
-                    <td style={{ padding: '6px 8px', 'font-family': 'var(--mono)' }}>{rIdx + 1}</td>
-                    <For each={effectiveMappings()}>
+                    <td style={{ padding: '6px 8px', 'font-family': 'var(--mono)' }}>{rIdx() + 1}</td>
+                    <For each={effectiveMappings()} keyed={(m) => m.sourceIndex}>
                       {(mapping) => {
-                        const val = () => editedDataMatrix()[rIdx]?.[mapping.sourceIndex] ?? '';
+                        const val = () => editedDataMatrix()[rIdx()]?.[mapping().sourceIndex] ?? '';
                         const hasFormula = () =>
-                          mapping.targetColumnId !== null &&
+                          mapping().targetColumnId !== null &&
                           issuesForRow().some(
-                            (iss) => iss.severity === 'cwe-1236' && iss.columnId === mapping.targetColumnId,
+                            (iss) => iss.severity === 'cwe-1236' && iss.columnId === mapping().targetColumnId,
                           );
                         return (
                           <td style={{ padding: '4px 6px' }}>
@@ -311,7 +315,7 @@ export function PastePreviewDialog<TRow extends object>(props: PastePreviewDialo
                                 const next = e.currentTarget.value;
                                 setCellOverrides((prev) => ({
                                   ...prev,
-                                  [`${String(rIdx)}:${String(mapping.sourceIndex)}`]: next,
+                                  [`${String(rIdx())}:${String(mapping().sourceIndex)}`]: next,
                                 }));
                               }}
                             />

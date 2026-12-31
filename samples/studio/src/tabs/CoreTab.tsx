@@ -132,7 +132,7 @@ export function CoreTab(props: CoreTabProps) {
               <span>Category</span>
               <select value={category()} onChange={(e) => setCategory(e.currentTarget.value)}>
                 <option value="">All ({categories().length})</option>
-                <For each={categories()}>{(c) => <option value={c}>{c}</option>}</For>
+                <For each={categories()} keyed={(c) => c}>{(c) => <option value={c()}>{c()}</option>}</For>
               </select>
             </label>
             <label class="field">
@@ -176,14 +176,14 @@ export function CoreTab(props: CoreTabProps) {
                 </tr>
               </thead>
               <tbody>
-                <For each={catalogView().items.slice(0, 14)}>
+                <For each={catalogView().items.slice(0, 14)} keyed={(p) => p.id}>
                   {(p) => (
                     <tr>
-                      <td>{p.title}</td>
-                      <td>{p.category}</td>
-                      <td>{p.brand}</td>
-                      <td>${p.price.toFixed(2)}</td>
-                      <td>{p.rating.toFixed(1)}</td>
+                      <td>{p().title}</td>
+                      <td>{p().category}</td>
+                      <td>{p().brand}</td>
+                      <td>${p().price.toFixed(2)}</td>
+                      <td>{p().rating.toFixed(1)}</td>
                     </tr>
                   )}
                 </For>
@@ -195,15 +195,15 @@ export function CoreTab(props: CoreTabProps) {
         <div class="surface-panel">
           <p class="panel-label">Shape-Preserving Output</p>
           <div class="seg-group" role="group" aria-label="Output shape">
-            <For each={SHAPE_OPTIONS}>
+            <For each={SHAPE_OPTIONS} keyed={(opt) => opt.id}>
               {(opt) => (
                 <button
                   type="button"
                   class="seg-btn"
-                  aria-pressed={shapeId() === opt.id ? 'true' : 'false'}
-                  onClick={() => setShapeId(opt.id)}
+                  aria-pressed={shapeId() === opt().id ? 'true' : 'false'}
+                  onClick={() => setShapeId(opt().id)}
                 >
-                  {opt.label}
+                  {opt().label}
                 </button>
               )}
             </For>
@@ -211,15 +211,15 @@ export function CoreTab(props: CoreTabProps) {
 
           {shapeId() === 'int32' && (
             <div class="seg-group" role="group" aria-label="Numeric policy">
-              <For each={['truncate', 'round', 'clamp', 'throw'] as const}>
+              <For each={['truncate', 'round', 'clamp', 'throw'] as const} keyed={(p) => p}>
                 {(p) => (
                   <button
                     type="button"
                     class="seg-btn"
-                    aria-pressed={numericPolicy() === p ? 'true' : 'false'}
-                    onClick={() => setNumericPolicy(p)}
+                    aria-pressed={numericPolicy() === p() ? 'true' : 'false'}
+                    onClick={() => setNumericPolicy(p())}
                   >
-                    {p}
+                    {p()}
                   </button>
                 )}
               </For>

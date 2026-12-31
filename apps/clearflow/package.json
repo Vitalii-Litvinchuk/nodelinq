@@ -1,0 +1,46 @@
+{
+  "name": "clearflow",
+  "private": true,
+  "version": "0.1.0",
+  "description": "Real-Time Order & Fraud Clearinghouse — sequential end-to-end application exercising 100% of the @nodelinq/* ecosystem.",
+  "type": "module",
+  "license": "MIT",
+  "engines": {
+    "node": ">=22.0.0"
+  },
+  "dependencies": {
+    "@nodelinq/async": "file:../../packages/async",
+    "@nodelinq/core": "file:../../packages/core",
+    "@nodelinq/eslint-plugin": "file:../../packages/eslint-plugin",
+    "@nodelinq/grid": "file:../../packages/grid",
+    "@nodelinq/live": "file:../../packages/live",
+    "@nodelinq/parallel": "file:../../packages/parallel",
+    "@nodelinq/queryable": "file:../../packages/queryable",
+    "@solidjs/web": "^2.0.6",
+    "@tanstack/virtual-core": "^3.22.2",
+    "drizzle-orm": "^0.45.4",
+    "kysely": "^0.29.6",
+    "solid-js": "^2.0.6"
+  },
+  "devDependencies": {
+    "@solidjs/vite-plugin": "^3.0.1",
+    "@types/node": "^26.6.12",
+    "@typescript-eslint/parser": "^8.76.0",
+    "eslint": "^10.17.0",
+    "typescript": "^6.0.3",
+    "vite": "^8.4.6"
+  },
+  "scripts": {
+    "build:server": "tsc -p tsconfig.server.json",
+    "build:web": "vite build --config web/vite.config.ts",
+    "build": "npm run build:server && npm run build:web",
+    "typecheck:server": "tsc -p tsconfig.server.json --noEmit",
+    "typecheck:web": "tsc -p tsconfig.web.json --noEmit",
+    "typecheck": "npm run typecheck:server && npm run typecheck:web",
+    "lint": "eslint shared server cli web/src",
+    "test": "node --test tests/deterministic-pipeline.test.ts tests/persistence-and-207.test.ts tests/parallel-and-simd.test.ts tests/cli-bridge.test.ts",
+    "start": "node server/main.ts",
+    "dev:web": "vite --config web/vite.config.ts",
+    "cli:report": "node cli/settlement-report.ts"
+  }
+}

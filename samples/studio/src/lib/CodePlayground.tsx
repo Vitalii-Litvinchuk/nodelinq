@@ -9,6 +9,7 @@ export interface CodePlaygroundProps {
 type TokenKind = 'plain' | 'comment' | 'string' | 'keyword' | 'number' | 'call';
 
 interface CodeToken {
+  readonly key: number;
   readonly kind: TokenKind;
   readonly text: string;
 }
@@ -27,7 +28,7 @@ function tokenizeCode(source: string): CodeToken[] {
   let match = TOKEN_REGEX.exec(source);
   while (match !== null) {
     if (match.index > cursor) {
-      tokens.push({ kind: 'plain', text: source.slice(cursor, match.index) });
+      tokens.push({ key: tokens.length, kind: 'plain', text: source.slice(cursor, match.index) });
     }
     let kind: TokenKind = 'plain';
     if (match[1] !== undefined) kind = 'comment';
@@ -35,16 +36,16 @@ function tokenizeCode(source: string): CodeToken[] {
     else if (match[3] !== undefined) kind = 'keyword';
     else if (match[4] !== undefined) kind = 'number';
     else if (match[5] !== undefined) kind = 'call';
-    tokens.push({ kind, text: match[0] });
+    tokens.push({ key: tokens.length, kind, text: match[0] });
     cursor = match.index + match[0].length;
     match = TOKEN_REGEX.exec(source);
   }
   if (cursor < source.length) {
-    tokens.push({ kind: 'plain', text: source.slice(cursor) });
+    tokens.push({ key: tokens.length, kind: 'plain', text: source.slice(cursor) });
   }
   // Keep a trailing newline aligned with textarea height/scroll.
   if (source.endsWith('\n')) {
-    tokens.push({ kind: 'plain', text: ' ' });
+    tokens.push({ key: tokens.length, kind: 'plain', text: ' ' });
   }
   return tokens;
 }
@@ -162,8 +163,8 @@ export function CodePlayground(props: CodePlaygroundProps) {
       <div class="editor-stack">
         <pre ref={(el) => { highlightRef = el; }} class="code-highlight" aria-hidden="true">
           <code>
-            <For each={tokens()}>
-              {(tok) => (tok.kind === 'plain' ? tok.text : <span class={`tok-${tok.kind}`}>{tok.text}</span>)}
+            <For each={tokens()} keyed={(tok) => tok.key}>
+              {(tok) => (tok().kind === 'plain' ? tok().text : <span class={`tok-${tok().kind}`}>{tok().text}</span>)}
             </For>
           </code>
         </pre>

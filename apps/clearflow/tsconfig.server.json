@@ -1,0 +1,15 @@
+{
+  "extends": "./tsconfig.base.json",
+  "compilerOptions": {
+    "outDir": "./dist-server",
+    "rootDir": ".",
+    "rewriteRelativeImportExtensions": true,
+    "types": ["node"]
+  },
+  "include": [
+    "shared/**/*.ts",
+    "server/**/*.ts",
+    "cli/**/*.ts",
+    "tests/**/*.ts"
+  ]
+}
